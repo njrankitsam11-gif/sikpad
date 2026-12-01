@@ -478,6 +478,82 @@ button {
   pointer-events: none;
 }
 
+.pair-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  padding:
+    calc(3.5rem + env(safe-area-inset-top, 0px))
+    max(1.25rem, env(safe-area-inset-right, 0px))
+    max(1.25rem, env(safe-area-inset-bottom, 0px))
+    max(1.25rem, env(safe-area-inset-left, 0px));
+  background: var(--bg);
+}
+
+.pair-gate[hidden] {
+  display: none;
+}
+
+.pair-card {
+  width: min(92vw, 420px);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 1.5rem;
+  text-align: center;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.pair-orb {
+  width: 56px;
+  height: 56px;
+  font-size: 1.35rem;
+}
+
+.pair-card h1 {
+  margin: 0;
+  font-size: 1.35rem;
+  text-wrap: balance;
+}
+
+.pair-msg {
+  margin: 0;
+  font-size: 0.92rem;
+  color: var(--muted);
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+.pair-primary-btn {
+  border: none;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #0b0f17;
+  font-weight: 800;
+  font-size: 0.95rem;
+  padding: 0.7rem 1.4rem;
+}
+
+.qr-video {
+  width: 100%;
+  max-height: 190px;
+  border-radius: 12px;
+  object-fit: cover;
+  border: 1px solid var(--border);
+}
+
+.pair-hint {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
 /* Compact phone portrait/narrow fallback */
 @media (max-width: 740px) {
   .joystick-base { width: 118px; height: 118px; }

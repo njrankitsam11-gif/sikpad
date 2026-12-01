@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import crypto from 'node:crypto';
 import dgram from 'node:dgram';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -80,6 +81,7 @@ const udpSubscribers = new Map(); // "ip:port" -> { address, port, lastSeen }
 const controllers = new Map(); // playerNum -> { client, name, lastState }
 const gameClients = new Set();
 const hostClients = new Set();
+let pairToken = crypto.randomBytes(3).toString('hex').toUpperCase();
 
 function nextPlayerSlot() {
   for (let p = 1; p <= 4; p++) {
@@ -120,6 +122,8 @@ function handleHttp(req, res) {
       port: PORT,
       udpPort: UDP_PORT,
       primaryUrl: `${proto}://${primaryIp}:${PORT}`,
+      pairToken,
+      pairUrl: `${proto}://${primaryIp}:${PORT}/?pair=${pairToken}`,
       urls: ips.map((x) => `${proto}://${x.address}:${PORT}`),
       bridgeTrusted: mapper.trusted,
       bridgeEnabled: mapper.enabled,
@@ -176,12 +180,17 @@ function broadcastUdp(payload) {
 
 function emitHostSnapshot() {
   mapper.refreshStatus();
+  const ips = getLanIPs();
+  const proto = USE_HTTPS ? 'https' : 'http';
+  const primaryIp = ips[0]?.address || 'localhost';
   broadcastJson(hostClients, {
     type: 'host_status',
     bridgeTrusted: mapper.trusted,
     bridgeEnabled: mapper.enabled,
     preset: mapper.presetId,
     config: mapper.config,
+    pairToken,
+    pairUrl: `${proto}://${primaryIp}:${PORT}/?pair=${pairToken}`,
     players: Array.from(controllers.entries()).map(([player, info]) => ({
       player,
       name: info.name,
@@ -196,6 +205,16 @@ wss.on('connection', (client, req) => {
   const role = url.searchParams.get('role') || 'controller';
 
   if (role === 'controller') {
+    const token = url.searchParams.get('pair') || '';
+    if (token !== pairToken) {
+      client.send(JSON.stringify({
+        type: 'pair_required',
+        message: 'Scan the QR code on your Mac Host to unlock this controller.',
+      }));
+      client.close(4001);
+      return;
+    }
+
     const player = nextPlayerSlot();
     const deviceName = url.searchParams.get('name') || `Player ${player}`;
     controllers.set(player, { client, name: deviceName, lastState: null });
@@ -297,6 +316,13 @@ wss.on('connection', (client, req) => {
         emitHostSnapshot();
       } else if (msg.type === 'set_tuning') {
         mapper.updateTuning(msg);
+        emitHostSnapshot();
+      } else if (msg.type === 'rotate_pair') {
+        pairToken = crypto.randomBytes(3).toString('hex').toUpperCase();
+        for (const { client: c } of controllers.values()) {
+          c.send(JSON.stringify({ type: 'pair_required', message: 'Host generated a new QR code. Please scan again.' }));
+          c.close(4001);
+        }
         emitHostSnapshot();
       } else if (msg.type === 'refresh_status') {
         emitHostSnapshot();

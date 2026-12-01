@@ -1,6 +1,8 @@
 .DS_Store
 .certs/
+.vercel/
 dist/
 profiles.json
 native/mac_input_bridge
 node_modules/
+.vercel

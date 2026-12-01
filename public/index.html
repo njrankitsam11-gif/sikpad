@@ -38,7 +38,7 @@
     </div>
   </header>
 
-  <main id="padSurface" class="pad-surface">
+  <main id="padSurface" class="pad-surface" hidden>
     <!-- Shoulder / Trigger Clusters -->
     <div class="control-group shoulder-left" data-control="shouldersLeft">
       <button type="button" class="shoulder-btn trigger-btn" data-btn="l2">LT</button>
@@ -106,6 +106,22 @@
       Drag any control to reposition. Tap <strong>Edit</strong> again to lock &amp; play.
     </div>
   </main>
+
+  <!-- Scan-to-Pair Gate: controller stays locked until paired via Mac QR scan -->
+  <section id="pairGate" class="pair-gate" aria-labelledby="pairTitle">
+    <div class="pair-card">
+      <div class="xbox-orb pair-orb" aria-hidden="true"><span>✕</span></div>
+      <h1 id="pairTitle">Scan QR Code to Play</h1>
+      <p id="pairMessage" class="pair-msg">
+        To use SikPad as a controller, open <strong>SikPad Host</strong> on your Mac and scan the QR code with your iPhone or iPad Camera.
+      </p>
+      <div class="pair-actions">
+        <button type="button" id="scanQrBtn" class="pair-primary-btn">Scan QR with Camera</button>
+      </div>
+      <video id="qrVideo" class="qr-video" playsinline muted hidden></video>
+      <p id="scanStatus" class="pair-hint"></p>
+    </div>
+  </section>
 
   <!-- Native Modal Settings Dialog -->
   <dialog id="settingsDialog" closedby="any" aria-labelledby="settingsTitle">

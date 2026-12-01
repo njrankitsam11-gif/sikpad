@@ -140,6 +140,7 @@
         <h2>Connect iPhone / iPad</h2>
         <div id="qrBox"></div>
         <div id="primaryUrl" class="url-pill">Loading...</div>
+        <button type="button" id="rotatePairBtn">New QR Code (Disconnect All)</button>
       </section>
 
       <section class="card">
@@ -216,6 +217,7 @@
     const BUTTONS = ['a', 'b', 'x', 'y', 'l1', 'r1', 'l2', 'r2', 'start', 'select'];
     const qrBox = document.getElementById('qrBox');
     const primaryUrlEl = document.getElementById('primaryUrl');
+    const rotatePairBtn = document.getElementById('rotatePairBtn');
     const presetSelect = document.getElementById('presetSelect');
     const leftStickMode = document.getElementById('leftStickMode');
     const rightStickMode = document.getElementById('rightStickMode');
@@ -235,8 +237,9 @@
     const packetLog = document.getElementById('packetLog');
 
     const info = await fetch('/api/info').then((r) => r.json());
-    primaryUrlEl.textContent = info.primaryUrl;
-    qrBox.innerHTML = renderQrSvg(info.primaryUrl, 200);
+    const initialUrl = info.pairUrl || info.primaryUrl;
+    primaryUrlEl.textContent = initialUrl;
+    qrBox.innerHTML = renderQrSvg(initialUrl, 200);
 
     for (const [id, label] of Object.entries(info.presets)) {
       const opt = document.createElement('option');
@@ -285,6 +288,10 @@
     const proto = location.protocol === 'https:' ? 'wss' : 'ws';
     const ws = new WebSocket(`${proto}://${location.host}/?role=host`);
 
+    rotatePairBtn.addEventListener('click', () => {
+      ws.send(JSON.stringify({ type: 'rotate_pair' }));
+    });
+
     presetSelect.addEventListener('change', () => {
       ws.send(JSON.stringify({ type: 'set_preset', preset: presetSelect.value }));
     });
@@ -308,6 +315,10 @@
     ws.addEventListener('message', (ev) => {
       const msg = JSON.parse(ev.data);
       if (msg.type === 'host_status') {
+        if (msg.pairUrl) {
+          primaryUrlEl.textContent = msg.pairUrl;
+          qrBox.innerHTML = renderQrSvg(msg.pairUrl, 200);
+        }
         playersCount.textContent = msg.players.length;
         gamesCount.textContent = `${msg.gameClients} / ${msg.udpClients}`;
         presetSelect.value = msg.preset;
