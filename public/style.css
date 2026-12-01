@@ -554,6 +554,28 @@ button {
   color: var(--muted);
 }
 
+.manual-pair-form {
+  display: flex;
+  gap: 0.45rem;
+  width: 100%;
+  justify-content: center;
+}
+
+.manual-pair-form input {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  max-width: 210px;
+  padding: 0.45rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.85rem;
+  text-align: center;
+  text-transform: uppercase;
+}
+
 /* Compact phone portrait/narrow fallback */
 @media (max-width: 740px) {
   .joystick-base { width: 118px; height: 118px; }

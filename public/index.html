@@ -118,6 +118,10 @@
       <div class="pair-actions">
         <button type="button" id="scanQrBtn" class="pair-primary-btn">Scan QR with Camera</button>
       </div>
+      <form id="manualPairForm" class="manual-pair-form">
+        <input id="manualPairInput" type="text" maxlength="10" placeholder="Or enter code (e.g. ACB758)" autocomplete="off" autocapitalize="characters" aria-label="Pairing code">
+        <button type="submit" class="pill-btn">Pair</button>
+      </form>
       <video id="qrVideo" class="qr-video" playsinline muted hidden></video>
       <p id="scanStatus" class="pair-hint"></p>
     </div>

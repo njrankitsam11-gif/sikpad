@@ -185,11 +185,24 @@ function handleHttp(req, res) {
       return;
     }
     const ext = path.extname(filePath).toLowerCase();
+    let body = data;
+    // Inject ?pair= into <link rel="manifest"> server-side so iOS Add to Home Screen preserves the pairing token
+    if ((url.pathname === '/' || url.pathname === '/controller') && ext === '.html') {
+      const pair = url.searchParams.get('pair');
+      if (pair && pair === pairToken) {
+        body = data
+          .toString('utf8')
+          .replace(
+            'href="/manifest.json"',
+            `href="/manifest.json?pair=${encodeURIComponent(pair)}"`
+          );
+      }
+    }
     res.writeHead(200, {
       'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
       'Cache-Control': 'no-store',
     });
-    res.end(data);
+    res.end(body);
   });
 }
 

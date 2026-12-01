@@ -61,6 +61,8 @@ const pairMessage = document.getElementById('pairMessage');
 const scanQrBtn = document.getElementById('scanQrBtn');
 const qrVideo = document.getElementById('qrVideo');
 const scanStatus = document.getElementById('scanStatus');
+const manualPairForm = document.getElementById('manualPairForm');
+const manualPairInput = document.getElementById('manualPairInput');
 
 const urlParams = new URLSearchParams(location.search);
 let pairToken = urlParams.get('pair') || '';
@@ -166,6 +168,14 @@ function unlockController() {
   pairGate.hidden = true;
   padSurface.hidden = false;
 }
+
+manualPairForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const code = manualPairInput.value.trim().toUpperCase();
+  if (!code) return;
+  pairToken = code;
+  connect();
+});
 
 let scanStream = null;
 scanQrBtn.addEventListener('click', async () => {
