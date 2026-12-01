@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PocketPad Demo — Space Dodge</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #070b14; color: #e2e8f0; font-family: system-ui, sans-serif; overflow: hidden; }
+    canvas { display: block; width: 100%; height: 100%; }
+    .overlay {
+      position: fixed; top: 14px; left: 16px;
+      background: rgba(15, 23, 42, 0.78); border: 1px solid rgba(255,255,255,0.14);
+      padding: 10px 14px; border-radius: 12px; font-size: 14px; line-height: 1.4;
+    }
+  </style>
+</head>
+<body>
+  <div class="overlay">
+    <strong>Space Dodge (PocketPad Demo)</strong><br>
+    Move: <strong>Left Stick / D-Pad</strong> (or WASD) • Aim &amp; Shoot: <strong>Right Stick / A</strong> (or Space) • Boost: <strong>B / R1</strong><br>
+    <span id="hud">Score: 0 | HP: 3</span>
+  </div>
+  <canvas id="game"></canvas>
+
+  <script type="module">
+    import { PocketPadClient } from '/sdk/pocketpad.js';
+
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+    const hudEl = document.getElementById('hud');
+    const pad = new PocketPadClient();
+
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    const keys = new Set();
+    window.addEventListener('keydown', (e) => keys.add(e.code));
+    window.addEventListener('keyup', (e) => keys.delete(e.code));
+
+    let ship = { x: canvas.width / 2, y: canvas.height / 2, angle: -Math.PI / 2, hp: 3, score: 0, cooldown: 0 };
+    let bullets = [];
+    let rocks = [];
+    let lastHudSent = '';
+
+    function spawnRock() {
+      const edge = Math.floor(Math.random() * 4);
+      let x = 0, y = 0;
+      if (edge === 0) { x = Math.random() * canvas.width; y = -20; }
+      else if (edge === 1) { x = canvas.width + 20; y = Math.random() * canvas.height; }
+      else if (edge === 2) { x = Math.random() * canvas.width; y = canvas.height + 20; }
+      else { x = -20; y = Math.random() * canvas.height; }
+      const ang = Math.atan2(ship.y - y, ship.x - x) + (Math.random() - 0.5) * 0.6;
+      const spd = 1.6 + Math.random() * 2.2;
+      rocks.push({ x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, r: 16 + Math.random() * 14 });
+    }
+
+    setInterval(spawnRock, 900);
+
+    function loop() {
+      const p1 = pad.getPlayer(1);
+      let mx = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
+      let my = (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0) - (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0);
+      let firing = keys.has('Space');
+      let boost = keys.has('ShiftLeft');
+
+      if (p1) {
+        if (Math.abs(p1.lx) > 0.15) mx = p1.lx;
+        if (Math.abs(p1.ly) > 0.15) my = p1.ly;
+        if (p1.dpad?.left) mx = -1;
+        if (p1.dpad?.right) mx = 1;
+        if (p1.dpad?.up) my = -1;
+        if (p1.dpad?.down) my = 1;
+
+        if (Math.hypot(p1.rx || 0, p1.ry || 0) > 0.25) {
+          ship.angle = Math.atan2(p1.ry, p1.rx);
+          firing = true;
+        } else if (Math.hypot(mx, my) > 0.25) {
+          ship.angle = Math.atan2(my, mx);
+        }
+        if (p1.buttons?.a || p1.buttons?.r2) firing = true;
+        if (p1.buttons?.b || p1.buttons?.r1) boost = true;
+      }
+
+      const speed = boost ? 7.5 : 4.5;
+      ship.x = Math.max(20, Math.min(canvas.width - 20, ship.x + mx * speed));
+      ship.y = Math.max(20, Math.min(canvas.height - 20, ship.y + my * speed));
+
+      if (ship.cooldown > 0) ship.cooldown--;
+      if (firing && ship.cooldown <= 0) {
+        bullets.push({ x: ship.x, y: ship.y, vx: Math.cos(ship.angle) * 11, vy: Math.sin(ship.angle) * 11 });
+        ship.cooldown = 10;
+      }
+
+      ctx.fillStyle = 'rgba(7, 11, 20, 0.35)';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Update bullets
+      ctx.fillStyle = '#38bdf8';
+      bullets = bullets.filter((b) => {
+        b.x += b.vx; b.y += b.vy;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, 4, 0, Math.PI * 2);
+        ctx.fill();
+        return b.x >= 0 && b.x <= canvas.width && b.y >= 0 && b.y <= canvas.height;
+      });
+
+      // Update rocks
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 2;
+      for (let i = rocks.length - 1; i >= 0; i--) {
+        const r = rocks[i];
+        r.x += r.vx; r.y += r.vy;
+        ctx.beginPath();
+        ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Bullet hit
+        for (let j = bullets.length - 1; j >= 0; j--) {
+          if (Math.hypot(bullets[j].x - r.x, bullets[j].y - r.y) < r.r + 4) {
+            bullets.splice(j, 1);
+            rocks.splice(i, 1);
+            ship.score += 10;
+            break;
+          }
+        }
+        if (!rocks[i]) continue;
+
+        // Ship hit
+        if (Math.hypot(ship.x - r.x, ship.y - r.y) < r.r + 14) {
+          rocks.splice(i, 1);
+          ship.hp--;
+          pad.vibrate(1, [60]);
+          if (ship.hp <= 0) {
+            ship.hp = 3;
+            ship.score = 0;
+            rocks = [];
+          }
+        }
+      }
+
+      // Draw ship
+      ctx.save();
+      ctx.translate(ship.x, ship.y);
+      ctx.rotate(ship.angle);
+      ctx.fillStyle = boost ? '#22c55e' : '#f8fafc';
+      ctx.beginPath();
+      ctx.moveTo(18, 0);
+      ctx.lineTo(-12, -11);
+      ctx.lineTo(-7, 0);
+      ctx.lineTo(-12, 11);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      const hudText = `Score: ${ship.score} | HP: ${ship.hp}`;
+      hudEl.textContent = hudText;
+      if (hudText !== lastHudSent) {
+        lastHudSent = hudText;
+        pad.setHud(1, hudText);
+      }
+
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

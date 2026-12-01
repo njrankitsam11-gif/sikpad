@@ -1,0 +1,12 @@
+{
+  "name": "pocketpad",
+  "version": "1.0.0",
+  "description": "Turn your iPhone or iPad into a low-latency Wi-Fi game controller for Mac games and game development",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "start:https": "node server.mjs --https",
+    "build:bridge": "swiftc -O native/mac_input_bridge.swift -o native/mac_input_bridge",
+    "build:app": "bash scripts/build_app.sh"
+  }
+}

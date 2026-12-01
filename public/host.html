@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>PocketPad Mac Host</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: light-dark(#f3f6fb, #0b0f17);
+      --card: light-dark(#ffffff, #141c28);
+      --surface-alt: light-dark(#e5ebf5, #1b2434);
+      --text: light-dark(#0f172a, #f3f4f6);
+      --muted: light-dark(#475569, #94a3b8);
+      --border: light-dark(rgba(15, 23, 42, 0.12), rgba(255, 255, 255, 0.12));
+      --accent: light-dark(#2563eb, #38bdf8);
+      accent-color: var(--accent);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 1.5rem;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .container { max-width: 1100px; margin: 0 auto; display: grid; gap: 1.25rem; }
+    header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
+    h1 { margin: 0; font-size: 1.6rem; text-wrap: balance; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.25rem; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1.2rem;
+    }
+    .card h2 { margin: 0 0 0.75rem; font-size: 1.05rem; }
+    .qr-wrap { display: flex; flex-direction: column; align-items: center; gap: 0.75rem; }
+    .url-pill {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.9rem;
+      padding: 0.4rem 0.75rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      overflow-wrap: anywhere;
+    }
+    .status-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.45rem 0; border-bottom: 1px solid var(--border); }
+    .status-row:last-child { border-bottom: none; }
+    select, button, input[type="range"] {
+      font: inherit;
+      padding: 0.45rem 0.75rem;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      cursor: pointer;
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: #0b0f17;
+      border-color: transparent;
+      font-weight: 700;
+      text-decoration: none;
+      display: inline-block;
+      padding: 0.5rem 0.9rem;
+      border-radius: 10px;
+    }
+    .telemetry {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.75rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.82rem;
+    }
+    .stick-preview {
+      width: 96px;
+      height: 96px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      position: relative;
+      margin: 0.4rem 0;
+    }
+    .stick-dot {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--accent);
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      margin: -8px 0 0 -8px;
+    }
+    .keymap-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+      gap: 0.55rem;
+    }
+    .keymap-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.4rem;
+      padding: 0.4rem 0.55rem;
+      border-radius: 10px;
+      background: var(--surface-alt);
+      font-size: 0.85rem;
+      font-weight: 700;
+    }
+    .keymap-item select { padding: 0.25rem 0.4rem; font-size: 0.8rem; }
+    pre.packet-log {
+      margin: 0;
+      padding: 0.75rem;
+      border-radius: 10px;
+      background: var(--surface-alt);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.78rem;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .warn { color: #f59e0b; font-size: 0.85rem; margin-top: 0.5rem; }
+    .ok { color: #22c55e; font-size: 0.85rem; margin-top: 0.5rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>PocketPad Mac Host</h1>
+        <p style="margin:0.25rem 0 0;color:var(--muted)">Scan with iPhone/iPad Camera to connect over Wi-Fi</p>
+      </div>
+      <div style="display:flex;gap:0.5rem;flex-wrap:wrap">
+        <a href="/demo" target="_blank" class="btn-primary">Launch Playable Demo Game</a>
+      </div>
+    </header>
+
+    <div class="grid">
+      <section class="card qr-wrap">
+        <h2>Connect iPhone / iPad</h2>
+        <div id="qrBox"></div>
+        <div id="primaryUrl" class="url-pill">Loading...</div>
+      </section>
+
+      <section class="card">
+        <h2>Mac Input Bridge &amp; Tuning</h2>
+        <div class="status-row">
+          <span>Input Preset</span>
+          <select id="presetSelect" aria-label="Select Mac key mapping preset"></select>
+        </div>
+        <div class="status-row">
+          <span>Left Stick</span>
+          <select id="leftStickMode" aria-label="Left stick mapping">
+            <option value="wasd">WASD</option>
+            <option value="arrows">Arrow Keys</option>
+            <option value="none">Disabled</option>
+          </select>
+        </div>
+        <div class="status-row">
+          <span>Right Stick</span>
+          <select id="rightStickMode" aria-label="Right stick mapping">
+            <option value="mouse">Mouse Look</option>
+            <option value="ijkl">IJKL Keys</option>
+            <option value="none">Disabled</option>
+          </select>
+        </div>
+        <div class="status-row">
+          <span>Mouse Sensitivity (<strong id="sensVal">16</strong>)</span>
+          <input type="range" id="sensSlider" min="4" max="36" step="1" value="16">
+        </div>
+        <div class="status-row">
+          <span>Stick Deadzone (<strong id="dzVal">0.25</strong>)</span>
+          <input type="range" id="dzSlider" min="0.05" max="0.50" step="0.05" value="0.25">
+        </div>
+        <div class="status-row">
+          <span>Controllers / Game Clients (WS · UDP)</span>
+          <strong><span id="playersCount">0</span> · <span id="gamesCount">0 / 0</span></strong>
+        </div>
+        <div id="bridgeNotice" class="warn">Checking macOS Accessibility permission…</div>
+      </section>
+
+      <section class="card">
+        <h2>Live Controller Telemetry (Player 1)</h2>
+        <div class="telemetry">
+          <div>
+            <div>Left Stick</div>
+            <div class="stick-preview"><div id="lDot" class="stick-dot"></div></div>
+            <div id="lCoords">0.00, 0.00</div>
+          </div>
+          <div>
+            <div>Right Stick</div>
+            <div class="stick-preview"><div id="rDot" class="stick-dot"></div></div>
+            <div id="rCoords">0.00, 0.00</div>
+          </div>
+        </div>
+        <div style="margin-top:0.75rem;font-size:0.85rem">
+          <strong>Buttons:</strong> <span id="activeButtons" style="color:var(--accent)">None</span>
+        </div>
+      </section>
+    </div>
+
+    <section class="card">
+      <h2>Custom Button Key-Mapping (Auto-Saved)</h2>
+      <div id="keymapGrid" class="keymap-grid"></div>
+    </section>
+
+    <section class="card">
+      <h2>Game Dev Live API Packet Inspector (WS <code>ws://localhost:8765/?role=game</code> · UDP <code>127.0.0.1:8766</code>)</h2>
+      <pre id="packetLog" class="packet-log">Waiting for controller input…</pre>
+    </section>
+  </div>
+
+  <script type="module">
+    import { renderQrSvg } from '/qr.js';
+
+    const BUTTONS = ['a', 'b', 'x', 'y', 'l1', 'r1', 'l2', 'r2', 'start', 'select'];
+    const qrBox = document.getElementById('qrBox');
+    const primaryUrlEl = document.getElementById('primaryUrl');
+    const presetSelect = document.getElementById('presetSelect');
+    const leftStickMode = document.getElementById('leftStickMode');
+    const rightStickMode = document.getElementById('rightStickMode');
+    const sensSlider = document.getElementById('sensSlider');
+    const dzSlider = document.getElementById('dzSlider');
+    const sensVal = document.getElementById('sensVal');
+    const dzVal = document.getElementById('dzVal');
+    const playersCount = document.getElementById('playersCount');
+    const gamesCount = document.getElementById('gamesCount');
+    const bridgeNotice = document.getElementById('bridgeNotice');
+    const lDot = document.getElementById('lDot');
+    const rDot = document.getElementById('rDot');
+    const lCoords = document.getElementById('lCoords');
+    const rCoords = document.getElementById('rCoords');
+    const activeButtons = document.getElementById('activeButtons');
+    const keymapGrid = document.getElementById('keymapGrid');
+    const packetLog = document.getElementById('packetLog');
+
+    const info = await fetch('/api/info').then((r) => r.json());
+    primaryUrlEl.textContent = info.primaryUrl;
+    qrBox.innerHTML = renderQrSvg(info.primaryUrl, 200);
+
+    for (const [id, label] of Object.entries(info.presets)) {
+      const opt = document.createElement('option');
+      opt.value = id;
+      opt.textContent = label;
+      if (id === info.preset) opt.selected = true;
+      presetSelect.appendChild(opt);
+    }
+
+    const keySelects = {};
+    for (const btn of BUTTONS) {
+      const wrap = document.createElement('div');
+      wrap.className = 'keymap-item';
+      const label = document.createElement('span');
+      label.textContent = btn.toUpperCase();
+      const sel = document.createElement('select');
+      sel.setAttribute('aria-label', `Key mapping for ${btn.toUpperCase()}`);
+      for (const k of info.availableKeys) {
+        const opt = document.createElement('option');
+        opt.value = k;
+        opt.textContent = k || 'None';
+        sel.appendChild(opt);
+      }
+      sel.addEventListener('change', () => {
+        ws.send(JSON.stringify({ type: 'set_button', button: btn, target: sel.value }));
+      });
+      wrap.append(label, sel);
+      keymapGrid.appendChild(wrap);
+      keySelects[btn] = sel;
+    }
+
+    function syncConfigUI(cfg) {
+      if (!cfg) return;
+      leftStickMode.value = cfg.leftStickMode || 'none';
+      rightStickMode.value = cfg.rightStickMode || 'none';
+      sensSlider.value = cfg.mouseSensitivity ?? 16;
+      sensVal.textContent = sensSlider.value;
+      dzSlider.value = cfg.deadzone ?? 0.25;
+      dzVal.textContent = Number(dzSlider.value).toFixed(2);
+      for (const btn of BUTTONS) {
+        keySelects[btn].value = (cfg.buttons && cfg.buttons[btn]) || '';
+      }
+    }
+    syncConfigUI(info.config);
+
+    const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+    const ws = new WebSocket(`${proto}://${location.host}/?role=host`);
+
+    presetSelect.addEventListener('change', () => {
+      ws.send(JSON.stringify({ type: 'set_preset', preset: presetSelect.value }));
+    });
+
+    function sendTuning() {
+      sensVal.textContent = sensSlider.value;
+      dzVal.textContent = Number(dzSlider.value).toFixed(2);
+      ws.send(JSON.stringify({
+        type: 'set_tuning',
+        leftStickMode: leftStickMode.value,
+        rightStickMode: rightStickMode.value,
+        mouseSensitivity: Number(sensSlider.value),
+        deadzone: Number(dzSlider.value),
+      }));
+    }
+    leftStickMode.addEventListener('change', sendTuning);
+    rightStickMode.addEventListener('change', sendTuning);
+    sensSlider.addEventListener('input', sendTuning);
+    dzSlider.addEventListener('input', sendTuning);
+
+    ws.addEventListener('message', (ev) => {
+      const msg = JSON.parse(ev.data);
+      if (msg.type === 'host_status') {
+        playersCount.textContent = msg.players.length;
+        gamesCount.textContent = `${msg.gameClients} / ${msg.udpClients}`;
+        presetSelect.value = msg.preset;
+        syncConfigUI(msg.config);
+        if (msg.bridgeTrusted === true) {
+          bridgeNotice.className = 'ok';
+          bridgeNotice.textContent = 'macOS Accessibility active — ready for existing Mac games.';
+        } else if (msg.bridgeTrusted === false) {
+          bridgeNotice.className = 'warn';
+          bridgeNotice.textContent = 'Accessibility permission not granted yet. Enable PocketPad / Terminal in System Settings → Privacy & Security → Accessibility.';
+        }
+      } else if (msg.type === 'state') {
+        packetLog.textContent = JSON.stringify(msg);
+        if (msg.player === 1) {
+          lDot.style.transform = `translate(${msg.lx * 34}px, ${msg.ly * 34}px)`;
+          rDot.style.transform = `translate(${msg.rx * 34}px, ${msg.ry * 34}px)`;
+          lCoords.textContent = `${msg.lx.toFixed(2)}, ${msg.ly.toFixed(2)}`;
+          rCoords.textContent = `${msg.rx.toFixed(2)}, ${msg.ry.toFixed(2)}`;
+          const pressed = [
+            ...Object.entries(msg.buttons || {}).filter(([, v]) => v).map(([k]) => k.toUpperCase()),
+            ...Object.entries(msg.dpad || {}).filter(([, v]) => v).map(([k]) => `D-${k.toUpperCase()}`),
+          ];
+          activeButtons.textContent = pressed.length ? pressed.join(', ') : 'None';
+        }
+      }
+    });
+  </script>
+</body>
+</html>

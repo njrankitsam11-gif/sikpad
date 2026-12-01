@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>PocketPad Controller</title>
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="icon" type="image/svg+xml" href="/icon.svg">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="top-bar">
+    <div class="status-group">
+      <span id="connDot" class="conn-dot" aria-hidden="true"></span>
+      <span id="playerBadge" class="badge">P1</span>
+      <span id="pingBadge" class="ping">-- ms</span>
+    </div>
+
+    <div id="hudBanner" class="hud-banner" aria-live="polite">Ready</div>
+
+    <div class="toolbar">
+      <button id="fullBtn" type="button" class="pill-btn" aria-pressed="false" aria-label="Toggle fullscreen">
+        Full
+      </button>
+      <button id="gyroBtn" type="button" class="pill-btn" aria-pressed="false" aria-label="Toggle gyroscope motion controls">
+        Gyro: Off
+      </button>
+      <button id="editLayoutBtn" type="button" class="pill-btn" aria-pressed="false" aria-label="Customize controller layout">
+        Edit
+      </button>
+      <button id="settingsBtn" type="button" class="pill-btn" aria-label="Open controller settings">
+        Settings
+      </button>
+    </div>
+  </header>
+
+  <main id="padSurface" class="pad-surface">
+    <!-- Shoulder / Trigger Clusters -->
+    <div class="control-group shoulder-left" data-control="shouldersLeft">
+      <button type="button" class="shoulder-btn trigger-btn" data-btn="l2">LT</button>
+      <button type="button" class="shoulder-btn bumper-btn" data-btn="l1">LB</button>
+    </div>
+
+    <div class="control-group shoulder-right" data-control="shouldersRight">
+      <button type="button" class="shoulder-btn bumper-btn" data-btn="r1">RB</button>
+      <button type="button" class="shoulder-btn trigger-btn" data-btn="r2">RT</button>
+    </div>
+
+    <!-- Left Analog Joystick (Xbox upper-left) -->
+    <div class="control-group joystick-zone" id="leftStickZone" data-control="leftStick" aria-label="Left Xbox thumbstick">
+      <div class="joystick-base">
+        <div class="joystick-gate"></div>
+        <div class="joystick-knob" id="leftStickKnob">
+          <div class="joystick-dish"></div>
+        </div>
+      </div>
+      <span class="control-label">LS</span>
+    </div>
+
+    <!-- Xbox Faceted D-Pad (lower-left) -->
+    <div class="control-group dpad-zone" id="dpadZone" data-control="dpad" aria-label="Directional pad">
+      <div class="dpad-dish">
+        <div class="dpad-grid">
+          <button type="button" class="dpad-btn up" data-dpad="up" aria-label="Up">▲</button>
+          <button type="button" class="dpad-btn left" data-dpad="left" aria-label="Left">◀</button>
+          <div class="dpad-center" aria-hidden="true"></div>
+          <button type="button" class="dpad-btn right" data-dpad="right" aria-label="Right">▶</button>
+          <button type="button" class="dpad-btn down" data-dpad="down" aria-label="Down">▼</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Center Xbox View / Guide / Menu -->
+    <div class="control-group center-btns" data-control="centerBtns">
+      <button type="button" class="meta-btn icon-meta" data-btn="select" aria-label="View">⧉</button>
+      <div class="xbox-orb" aria-hidden="true"><span>✕</span></div>
+      <button type="button" class="meta-btn icon-meta" data-btn="start" aria-label="Menu">☰</button>
+    </div>
+
+    <!-- Right Analog Joystick (Xbox lower-right) -->
+    <div class="control-group joystick-zone" id="rightStickZone" data-control="rightStick" aria-label="Right Xbox thumbstick">
+      <div class="joystick-base">
+        <div class="joystick-gate"></div>
+        <div class="joystick-knob" id="rightStickKnob">
+          <div class="joystick-dish"></div>
+        </div>
+      </div>
+      <span class="control-label">RS</span>
+    </div>
+
+    <!-- ABXY Diamond -->
+    <div class="control-group abxy-zone" data-control="abxy" aria-label="Face buttons">
+      <div class="abxy-diamond">
+        <button type="button" class="face-btn btn-y" data-btn="y">Y</button>
+        <button type="button" class="face-btn btn-x" data-btn="x">X</button>
+        <button type="button" class="face-btn btn-b" data-btn="b">B</button>
+        <button type="button" class="face-btn btn-a" data-btn="a">A</button>
+      </div>
+    </div>
+
+    <div id="editHint" class="edit-hint" hidden>
+      Drag any control to reposition. Tap <strong>Edit</strong> again to lock &amp; play.
+    </div>
+  </main>
+
+  <!-- Native Modal Settings Dialog -->
+  <dialog id="settingsDialog" closedby="any" aria-labelledby="settingsTitle">
+    <div class="dialog-header">
+      <h1 id="settingsTitle">Controller Settings</h1>
+      <form method="dialog">
+        <button type="submit" class="pill-btn" aria-label="Close settings">Done</button>
+      </form>
+    </div>
+
+    <div class="dialog-body">
+      <section class="setting-section">
+        <h2>Layout Preset</h2>
+        <div class="preset-grid" id="presetButtons">
+          <button type="button" class="choice-btn" data-preset="standard">Standard (Stick + D-Pad + ABXY)</button>
+          <button type="button" class="choice-btn" data-preset="twinstick">Twin-Stick (Dual Joysticks)</button>
+          <button type="button" class="choice-btn" data-preset="arcade">Arcade (D-Pad + ABXY)</button>
+          <button type="button" class="choice-btn" data-preset="minimal">Minimal (Big Joystick + A/B)</button>
+        </div>
+      </section>
+
+      <section class="setting-section">
+        <h2>Options</h2>
+        <label class="toggle-row">
+          <span>Floating Joystick Center</span>
+          <input type="checkbox" id="floatingStickToggle">
+        </label>
+        <label class="toggle-row">
+          <span>Tactile Audio Click</span>
+          <input type="checkbox" id="audioClickToggle">
+        </label>
+        <label class="toggle-row">
+          <span>Invert Right Stick Y</span>
+          <input type="checkbox" id="invertYToggle">
+        </label>
+        <label class="toggle-row">
+          <span>Control Size (<strong id="scaleLabel">100%</strong>)</span>
+          <input type="range" id="scaleSlider" min="0.75" max="1.35" step="0.05" value="1">
+        </label>
+        <label class="toggle-row">
+          <span>Keep Screen Awake</span>
+          <input type="checkbox" id="wakeLockToggle" checked>
+        </label>
+      </section>
+
+      <section class="setting-section">
+        <h2>Gyroscope Note (iOS Safari)</h2>
+        <p id="gyroInfoText" class="muted-note">
+          Tap <strong>Gyro</strong> in the top bar to enable tilt/aim controls. On iPhone/iPad Safari, motion sensors require HTTPS (<code>npm run start:https</code>).
+        </p>
+      </section>
+
+      <div class="dialog-actions">
+        <button type="button" id="resetLayoutBtn" class="danger-btn">Reset Custom Layout</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,614 @@
+:root {
+  color-scheme: light dark;
+  --target-size: 24px;
+
+  --bg-light: #eef2f7;
+  --bg-dark: #0b0f17;
+  --surface-light: #ffffff;
+  --surface-dark: #151c28;
+  --surface-alt-light: #dce3ee;
+  --surface-alt-dark: #1f293a;
+  --text-light: #111827;
+  --text-dark: #f3f4f6;
+  --muted-light: #4b5563;
+  --muted-dark: #9ca3af;
+  --border-light: rgba(15, 23, 42, 0.14);
+  --border-dark: rgba(255, 255, 255, 0.14);
+  --accent-light: #107c10;
+  --accent-dark: #22c55e;
+
+  --bg: var(--bg-light);
+  --surface: var(--surface-light);
+  --surface-alt: var(--surface-alt-light);
+  --text: var(--text-light);
+  --muted: var(--muted-light);
+  --border: var(--border-light);
+  --accent: var(--accent-light);
+
+  @media (prefers-color-scheme: dark) {
+    --bg: var(--bg-dark);
+    --surface: var(--surface-dark);
+    --surface-alt: var(--surface-alt-dark);
+    --text: var(--text-dark);
+    --muted: var(--muted-dark);
+    --border: var(--border-dark);
+    --accent: var(--accent-dark);
+  }
+
+  @supports (color: light-dark(white, black)) {
+    --bg: light-dark(var(--bg-light), var(--bg-dark));
+    --surface: light-dark(var(--surface-light), var(--surface-dark));
+    --surface-alt: light-dark(var(--surface-alt-light), var(--surface-alt-dark));
+    --text: light-dark(var(--text-light), var(--text-dark));
+    --muted: light-dark(var(--muted-light), var(--muted-dark));
+    --border: light-dark(var(--border-light), var(--border-dark));
+    --accent: light-dark(var(--accent-light), var(--accent-dark));
+  }
+
+  accent-color: var(--accent);
+}
+
+@media (pointer: coarse) {
+  :root {
+    --target-size: 44px;
+  }
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.top-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding:
+    max(0.45rem, env(safe-area-inset-top, 0px))
+    max(0.75rem, env(safe-area-inset-right, 0px))
+    0.45rem
+    max(0.75rem, env(safe-area-inset-left, 0px));
+  background: color-mix(in srgb, var(--surface) 84%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border);
+}
+
+.status-group, .toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.conn-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ef4444;
+  box-shadow: 0 0 8px rgba(239, 68, 68, 0.7);
+}
+
+.conn-dot.connected {
+  background: #22c55e;
+  box-shadow: 0 0 8px rgba(34, 197, 94, 0.7);
+}
+
+.badge {
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 0.18rem 0.5rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #0b0f17;
+}
+
+.ping {
+  font-size: 0.75rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-banner {
+  min-inline-size: 0;
+  flex: 1 1 auto;
+  text-align: center;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+:where(button, [role="button"]) {
+  min-block-size: var(--target-size);
+  min-inline-size: var(--target-size);
+}
+
+.pill-btn {
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  border-radius: 999px;
+  padding: 0.35rem 0.75rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  transition: transform 80ms ease, background-color 120ms ease;
+}
+
+.pill-btn[aria-pressed="true"] {
+  background: var(--accent);
+  color: #0b0f17;
+  border-color: transparent;
+}
+
+.pill-btn:active {
+  transform: scale(0.95);
+}
+
+.pad-surface {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  padding:
+    calc(3.4rem + env(safe-area-inset-top, 0px))
+    max(1rem, env(safe-area-inset-right, 0px))
+    max(0.75rem, env(safe-area-inset-bottom, 0px))
+    max(1rem, env(safe-area-inset-left, 0px));
+  touch-action: none;
+}
+
+.control-group {
+  position: absolute;
+  touch-action: none;
+  transition: box-shadow 150ms ease;
+  transform-origin: center center;
+  transform: scale(var(--control-scale, 1));
+}
+
+.pad-surface.editing .control-group {
+  outline: 2px dashed var(--accent);
+  outline-offset: 6px;
+  border-radius: 16px;
+  cursor: grab;
+}
+
+.pad-surface.editing .control-group > * {
+  pointer-events: none;
+}
+
+/* Default positions (responsive percentages) */
+.shoulder-left {
+  top: calc(3.8rem + env(safe-area-inset-top, 0px));
+  left: max(1.25rem, env(safe-area-inset-left, 0px));
+  display: flex;
+  gap: 0.5rem;
+}
+
+.shoulder-right {
+  top: calc(3.8rem + env(safe-area-inset-top, 0px));
+  right: max(1.25rem, env(safe-area-inset-right, 0px));
+  display: flex;
+  gap: 0.5rem;
+}
+
+.shoulder-btn {
+  min-width: 64px;
+  height: 44px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-weight: 700;
+  font-size: 0.85rem;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+}
+
+.shoulder-btn.active {
+  background: var(--accent);
+  color: #0b0f17;
+  transform: translateY(2px);
+}
+
+/* Xbox Asymmetric Positioning */
+#leftStickZone {
+  left: max(1.75rem, env(safe-area-inset-left, 0px));
+  bottom: max(5.2rem, env(safe-area-inset-bottom, 0px));
+}
+
+/* Xbox D-Pad lower-left */
+#dpadZone {
+  left: calc(max(1.75rem, env(safe-area-inset-left, 0px)) + 148px);
+  bottom: max(1.1rem, env(safe-area-inset-bottom, 0px));
+}
+
+/* Right Stick lower-right */
+#rightStickZone {
+  right: calc(max(1.75rem, env(safe-area-inset-right, 0px)) + 154px);
+  bottom: max(1.1rem, env(safe-area-inset-bottom, 0px));
+}
+
+/* ABXY upper-right */
+.abxy-zone {
+  right: max(1.75rem, env(safe-area-inset-right, 0px));
+  bottom: max(5.2rem, env(safe-area-inset-bottom, 0px));
+}
+
+/* Center View / Xbox Orb / Menu */
+.center-btns {
+  left: 50%;
+  top: calc(4.2rem + env(safe-area-inset-top, 0px));
+  transform: translateX(-50%) scale(var(--control-scale, 1));
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.icon-meta {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  font-size: 0.95rem;
+}
+
+.xbox-orb {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #374151, #111827 72%);
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 0 16px rgba(34, 197, 94, 0.35), inset 0 2px 4px rgba(255, 255, 255, 0.25);
+  display: grid;
+  place-items: center;
+  color: #e5e7eb;
+  font-weight: 900;
+  font-size: 1.05rem;
+}
+
+.bumper-btn {
+  border-radius: 10px 10px 6px 6px;
+}
+
+.trigger-btn {
+  border-radius: 14px 14px 8px 8px;
+  background: linear-gradient(180deg, var(--surface-alt), var(--surface));
+}
+
+.meta-btn {
+  padding: 0.35rem 0.9rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+.meta-btn.active {
+  background: var(--accent);
+  color: #0b0f17;
+}
+
+/* Xbox Thumbstick */
+.joystick-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.joystick-base {
+  position: relative;
+  width: 140px;
+  height: 140px;
+  border-radius: 50%;
+  background: radial-gradient(circle at center, #090d14 0%, #141a24 72%, #1f2735 100%);
+  border: 3px solid #2b3444;
+  box-shadow:
+    inset 0 8px 22px rgba(0, 0, 0, 0.75),
+    0 4px 12px rgba(0, 0, 0, 0.35);
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.joystick-base.active {
+  border-color: var(--accent);
+  box-shadow:
+    inset 0 8px 22px rgba(0, 0, 0, 0.75),
+    0 0 20px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.joystick-gate {
+  position: absolute;
+  inset: 14%;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.08);
+  pointer-events: none;
+}
+
+.joystick-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 74px;
+  height: 74px;
+  margin-left: -37px;
+  margin-top: -37px;
+  border-radius: 50%;
+  /* Knurled outer rubber ring */
+  background:
+    repeating-conic-gradient(from 0deg, rgba(255, 255, 255, 0.09) 0deg 3deg, rgba(0, 0, 0, 0.35) 3deg 6deg),
+    radial-gradient(circle at 35% 30%, #374151, #111827 75%);
+  border: 2px solid #4b5563;
+  box-shadow:
+    0 10px 22px rgba(0, 0, 0, 0.65),
+    0 2px 0 rgba(255, 255, 255, 0.12) inset;
+  pointer-events: none;
+  will-change: transform;
+  display: grid;
+  place-items: center;
+}
+
+.joystick-dish {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  /* Concave Xbox thumbstick center */
+  background: radial-gradient(circle at 65% 65%, #2b3340 0%, #141923 65%, #0b0e14 100%);
+  border: 1.5px solid rgba(0, 0, 0, 0.75);
+  box-shadow:
+    inset 0 4px 10px rgba(0, 0, 0, 0.85),
+    0 1px 1px rgba(255, 255, 255, 0.12);
+}
+
+/* Xbox Faceted Circular D-Pad Dish */
+.dpad-dish {
+  padding: 8px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #262e3d, #111621 75%);
+  border: 2px solid rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 4px 14px rgba(0, 0, 0, 0.65), 0 6px 16px rgba(0, 0, 0, 0.35);
+}
+
+.control-label {
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+/* D-Pad */
+.dpad-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 46px);
+  grid-template-rows: repeat(3, 46px);
+  gap: 2px;
+}
+
+.dpad-btn {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 10px;
+  font-size: 1rem;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.18);
+}
+
+.dpad-btn.up { grid-column: 2; grid-row: 1; }
+.dpad-btn.left { grid-column: 1; grid-row: 2; }
+.dpad-center { grid-column: 2; grid-row: 2; background: var(--surface-alt); border-radius: 8px; }
+.dpad-btn.right { grid-column: 3; grid-row: 2; }
+.dpad-btn.down { grid-column: 2; grid-row: 3; }
+
+.dpad-btn.active {
+  background: var(--accent);
+  color: #0b0f17;
+}
+
+/* ABXY Diamond */
+.abxy-diamond {
+  position: relative;
+  width: 156px;
+  height: 156px;
+}
+
+.face-btn {
+  position: absolute;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  background: var(--surface);
+  font-size: 1.05rem;
+  font-weight: 800;
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.24);
+  transition: transform 60ms ease;
+}
+
+.btn-y { top: 0; left: 51px; color: #f59e0b; }
+.btn-x { top: 51px; left: 0; color: #3b82f6; }
+.btn-b { top: 51px; right: 0; color: #ef4444; }
+.btn-a { bottom: 0; left: 51px; color: #22c55e; }
+
+.face-btn.active {
+  transform: scale(0.92);
+  background: currentColor;
+  color: #0b0f17;
+}
+
+.edit-hint {
+  position: fixed;
+  top: calc(4.2rem + env(safe-area-inset-top, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--surface);
+  border: 1px solid var(--accent);
+  padding: 0.45rem 0.9rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  z-index: 15;
+  pointer-events: none;
+}
+
+/* Compact phone portrait/narrow fallback */
+@media (max-width: 740px) {
+  .joystick-base { width: 118px; height: 118px; }
+  .joystick-knob { width: 64px; height: 64px; margin-left: -32px; margin-top: -32px; }
+  .joystick-dish { width: 42px; height: 42px; }
+  .dpad-grid { grid-template-columns: repeat(3, 40px); grid-template-rows: repeat(3, 40px); }
+  #leftStickZone { left: max(1rem, env(safe-area-inset-left, 0px)); bottom: max(4.4rem, env(safe-area-inset-bottom, 0px)); }
+  #dpadZone { left: calc(max(1rem, env(safe-area-inset-left, 0px)) + 124px); bottom: max(0.75rem, env(safe-area-inset-bottom, 0px)); }
+  #rightStickZone { right: calc(max(1rem, env(safe-area-inset-right, 0px)) + 132px); bottom: max(0.75rem, env(safe-area-inset-bottom, 0px)); }
+  .abxy-zone { right: max(1rem, env(safe-area-inset-right, 0px)); bottom: max(4.4rem, env(safe-area-inset-bottom, 0px)); }
+  .abxy-diamond { width: 136px; height: 136px; }
+  .face-btn { width: 46px; height: 46px; }
+  .btn-y, .btn-a { left: 45px; }
+  .btn-x, .btn-b { top: 45px; }
+}
+
+/* Short landscape viewport (iPhone with Safari chrome visible) */
+@media (max-height: 440px) {
+  .top-bar { padding-top: max(0.25rem, env(safe-area-inset-top, 0px)); padding-bottom: 0.25rem; }
+  .shoulder-left, .shoulder-right { top: calc(3.05rem + env(safe-area-inset-top, 0px)); }
+  .shoulder-btn { min-width: 54px; height: 36px; font-size: 0.78rem; }
+  .joystick-base { width: 108px; height: 108px; }
+  .joystick-knob { width: 58px; height: 58px; margin-left: -29px; margin-top: -29px; }
+  .joystick-dish { width: 38px; height: 38px; }
+  .dpad-grid { grid-template-columns: repeat(3, 36px); grid-template-rows: repeat(3, 36px); }
+  #leftStickZone { bottom: max(3.9rem, env(safe-area-inset-bottom, 0px)); }
+  #dpadZone { left: calc(max(1rem, env(safe-area-inset-left, 0px)) + 116px); bottom: max(0.45rem, env(safe-area-inset-bottom, 0px)); }
+  #rightStickZone { right: calc(max(1rem, env(safe-area-inset-right, 0px)) + 124px); bottom: max(0.45rem, env(safe-area-inset-bottom, 0px)); }
+  .abxy-zone { bottom: max(3.9rem, env(safe-area-inset-bottom, 0px)); }
+  .abxy-diamond { width: 124px; height: 124px; }
+  .face-btn { width: 44px; height: 44px; font-size: 0.95rem; }
+  .btn-y, .btn-a { left: 40px; }
+  .btn-x, .btn-b { top: 40px; }
+  .center-btns { top: calc(3.15rem + env(safe-area-inset-top, 0px)); }
+}
+
+/* Native Modal Dialog */
+dialog:modal {
+  overscroll-behavior: contain;
+  width: min(92vw, 480px);
+  max-height: 85dvh;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface);
+  color: var(--text);
+  padding: 1.1rem;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(4px);
+}
+
+.dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.9rem;
+}
+
+.dialog-header h1 {
+  margin: 0;
+  font-size: 1.15rem;
+  text-wrap: balance;
+}
+
+.dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.setting-section h2 {
+  margin: 0 0 0.5rem;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.preset-grid {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.choice-btn {
+  text-align: left;
+  padding: 0.55rem 0.8rem;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.choice-btn.selected {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, var(--surface-alt));
+}
+
+.toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.4rem 0;
+  font-size: 0.9rem;
+}
+
+.muted-note {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--muted);
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.danger-btn {
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  background: rgba(239, 68, 68, 0.14);
+  color: #ef4444;
+  border-radius: 10px;
+  padding: 0.5rem 0.9rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
