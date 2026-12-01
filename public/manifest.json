@@ -1,6 +1,6 @@
 {
-  "name": "PocketPad Controller",
-  "short_name": "PocketPad",
+  "name": "SikPad Controller",
+  "short_name": "SikPad",
   "start_url": "/",
   "display": "fullscreen",
   "orientation": "landscape",

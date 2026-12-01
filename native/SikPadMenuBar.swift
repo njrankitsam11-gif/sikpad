@@ -60,14 +60,14 @@ class QRPopupWindowController: NSWindowController {
         stack.addArrangedSubview(urlLabel)
     }
 
-    func update(pairUrl: String, playerCount: Int) {
-        urlLabel.stringValue = pairUrl
+    func update(connectUrl: String, playerCount: Int) {
+        urlLabel.stringValue = connectUrl
         if playerCount > 0 {
             statusLabel.stringValue = "Connected (\(playerCount) controller\(playerCount == 1 ? "" : "s")) ✓"
         } else {
             statusLabel.stringValue = "Scan with iPhone or iPad Camera"
         }
-        imageView.image = makeQRImage(from: pairUrl, size: 240)
+        imageView.image = makeQRImage(from: connectUrl, size: 240)
     }
 
     private func makeQRImage(from string: String, size: CGFloat) -> NSImage? {
@@ -115,8 +115,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(NSMenuItem.separator())
 
         menu.addItem(NSMenuItem(title: "Show QR Code Popup", action: #selector(showQRPopup), keyEquivalent: "r"))
-        menu.addItem(NSMenuItem(title: "Open Host Dashboard", action: #selector(openHost), keyEquivalent: "h"))
-        menu.addItem(NSMenuItem(title: "Launch Playable Demo Game", action: #selector(openDemo), keyEquivalent: "d"))
+        menu.addItem(NSMenuItem(title: "Configure Mac Keys & Controls", action: #selector(openHost), keyEquivalent: "h"))
+        menu.addItem(NSMenuItem(title: "Test in Demo Game", action: #selector(openDemo), keyEquivalent: "d"))
         menu.addItem(NSMenuItem.separator())
 
         httpsMenuItem = NSMenuItem(title: "Enable HTTPS (for iOS Gyroscope)", action: #selector(toggleHttps), keyEquivalent: "")
@@ -136,7 +136,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         showQRPopup()
 
         pollTimer = Timer.scheduledTimer(withTimeInterval: 2.0, repeats: true) { [weak self] _ in
-            self?.refreshPairInfo()
+            self?.refreshHostInfo()
         }
     }
 
@@ -165,7 +165,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         let serverScript = (appDir as NSString).appendingPathComponent("server.mjs")
 
         let dataDir = (NSSearchPathForDirectoriesInDomains(.applicationSupportDirectory, .userDomainMask, true).first ?? NSTemporaryDirectory())
-        let pocketPadData = (dataDir as NSString).appendingPathComponent("PocketPad")
+        let sikPadData = (dataDir as NSString).appendingPathComponent("SikPad")
 
         let nodePath = findNodeBinary()
         let proc = Process()
@@ -176,7 +176,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         proc.currentDirectoryURL = URL(fileURLWithPath: appDir)
 
         var env = ProcessInfo.processInfo.environment
-        env["POCKETPAD_DATA_DIR"] = pocketPadData
+        env["POCKETPAD_DATA_DIR"] = sikPadData
         proc.environment = env
 
         let pipe = Pipe()
@@ -191,7 +191,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                     let urlStr = line.replacingOccurrences(of: "iPhone/iPad URL :", with: "").trimmingCharacters(in: .whitespaces)
                     DispatchQueue.main.async {
                         self?.statusMenuItem.title = "Active: \(urlStr)"
-                        self?.refreshPairInfo()
+                        self?.refreshHostInfo()
                     }
                 }
             }
@@ -215,16 +215,16 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         serverProcess = nil
     }
 
-    func refreshPairInfo() {
+    func refreshHostInfo() {
         let proto = useHttps ? "https" : "http"
         guard let url = URL(string: "\(proto)://127.0.0.1:8765/api/info") else { return }
         let task = URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in
             guard let data = data,
                   let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                  let pairUrl = json["pairUrl"] as? String else { return }
+                  let primaryUrl = json["primaryUrl"] as? String else { return }
             let players = (json["players"] as? [Any])?.count ?? 0
             DispatchQueue.main.async {
-                self?.qrWindow?.update(pairUrl: pairUrl, playerCount: players)
+                self?.qrWindow?.update(connectUrl: primaryUrl, playerCount: players)
             }
         }
         task.resume()
@@ -238,7 +238,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc func showQRPopup() {
-        refreshPairInfo()
+        refreshHostInfo()
         qrWindow?.showWindow(nil)
         qrWindow?.window?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)

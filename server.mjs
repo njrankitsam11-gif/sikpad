@@ -82,30 +82,6 @@ const controllers = new Map(); // playerNum -> { client, name, lastState }
 const gameClients = new Set();
 const hostClients = new Set();
 
-const PAIR_FILE = path.join(DATA_DIR, 'pair_token.json');
-function loadOrCreatePairToken() {
-  try {
-    if (fs.existsSync(PAIR_FILE)) {
-      const saved = JSON.parse(fs.readFileSync(PAIR_FILE, 'utf8'));
-      if (saved.token && saved.expiresAt > Date.now()) {
-        return saved.token;
-      }
-    }
-  } catch { /* ignore */ }
-  const fresh = crypto.randomBytes(3).toString('hex').toUpperCase();
-  savePairToken(fresh);
-  return fresh;
-}
-function savePairToken(token) {
-  try {
-    fs.writeFileSync(PAIR_FILE, JSON.stringify({
-      token,
-      expiresAt: Date.now() + 24 * 60 * 60 * 1000,
-    }));
-  } catch { /* ignore */ }
-}
-let pairToken = loadOrCreatePairToken();
-
 function nextPlayerSlot() {
   for (let p = 1; p <= 4; p++) {
     if (!controllers.has(p)) return p;
@@ -135,18 +111,6 @@ function resolveStaticPath(reqPath) {
 function handleHttp(req, res) {
   const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
 
-  if (url.pathname === '/manifest.json') {
-    const manifestPath = path.join(__dirname, 'public', 'manifest.json');
-    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-    const pair = url.searchParams.get('pair');
-    if (pair && pair === pairToken) {
-      manifest.start_url = `/?pair=${encodeURIComponent(pair)}`;
-    }
-    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-    res.end(JSON.stringify(manifest));
-    return;
-  }
-
   if (url.pathname === '/api/info') {
     const ips = getLanIPs();
     const proto = USE_HTTPS ? 'https' : 'http';
@@ -157,8 +121,6 @@ function handleHttp(req, res) {
       port: PORT,
       udpPort: UDP_PORT,
       primaryUrl: `${proto}://${primaryIp}:${PORT}`,
-      pairToken,
-      pairUrl: `${proto}://${primaryIp}:${PORT}/?pair=${pairToken}`,
       urls: ips.map((x) => `${proto}://${x.address}:${PORT}`),
       bridgeTrusted: mapper.trusted,
       bridgeEnabled: mapper.enabled,
@@ -185,24 +147,11 @@ function handleHttp(req, res) {
       return;
     }
     const ext = path.extname(filePath).toLowerCase();
-    let body = data;
-    // Inject ?pair= into <link rel="manifest"> server-side so iOS Add to Home Screen preserves the pairing token
-    if ((url.pathname === '/' || url.pathname === '/controller') && ext === '.html') {
-      const pair = url.searchParams.get('pair');
-      if (pair && pair === pairToken) {
-        body = data
-          .toString('utf8')
-          .replace(
-            'href="/manifest.json"',
-            `href="/manifest.json?pair=${encodeURIComponent(pair)}"`
-          );
-      }
-    }
     res.writeHead(200, {
       'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
       'Cache-Control': 'no-store',
     });
-    res.end(body);
+    res.end(data);
   });
 }
 
@@ -228,17 +177,12 @@ function broadcastUdp(payload) {
 
 function emitHostSnapshot() {
   mapper.refreshStatus();
-  const ips = getLanIPs();
-  const proto = USE_HTTPS ? 'https' : 'http';
-  const primaryIp = ips[0]?.address || 'localhost';
   broadcastJson(hostClients, {
     type: 'host_status',
     bridgeTrusted: mapper.trusted,
     bridgeEnabled: mapper.enabled,
     preset: mapper.presetId,
     config: mapper.config,
-    pairToken,
-    pairUrl: `${proto}://${primaryIp}:${PORT}/?pair=${pairToken}`,
     players: Array.from(controllers.entries()).map(([player, info]) => ({
       player,
       name: info.name,
@@ -253,16 +197,6 @@ wss.on('connection', (client, req) => {
   const role = url.searchParams.get('role') || 'controller';
 
   if (role === 'controller') {
-    const token = url.searchParams.get('pair') || '';
-    if (token !== pairToken) {
-      client.send(JSON.stringify({
-        type: 'pair_required',
-        message: 'Scan the QR code on your Mac Host to unlock this controller.',
-      }));
-      client.close(4001);
-      return;
-    }
-
     const player = nextPlayerSlot();
     const deviceName = url.searchParams.get('name') || `Player ${player}`;
     controllers.set(player, { client, name: deviceName, lastState: null });
@@ -364,14 +298,6 @@ wss.on('connection', (client, req) => {
         emitHostSnapshot();
       } else if (msg.type === 'set_tuning') {
         mapper.updateTuning(msg);
-        emitHostSnapshot();
-      } else if (msg.type === 'rotate_pair') {
-        pairToken = crypto.randomBytes(3).toString('hex').toUpperCase();
-        savePairToken(pairToken);
-        for (const { client: c } of controllers.values()) {
-          c.send(JSON.stringify({ type: 'pair_required', message: 'Host generated a new QR code. Please scan again.' }));
-          c.close(4001);
-        }
         emitHostSnapshot();
       } else if (msg.type === 'refresh_status') {
         emitHostSnapshot();

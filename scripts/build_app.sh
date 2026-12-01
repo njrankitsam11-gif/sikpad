@@ -2,18 +2,18 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-APP_DIR="$ROOT/dist/PocketPad.app"
+APP_DIR="$ROOT/dist/SikPad.app"
 CONTENTS="$APP_DIR/Contents"
 MACOS="$CONTENTS/MacOS"
 RESOURCES="$CONTENTS/Resources"
 APP_RES="$RESOURCES/app"
 
-rm -rf "$APP_DIR"
+rm -rf "$ROOT/dist/PocketPad.app" "$APP_DIR"
 mkdir -p "$MACOS" "$APP_RES/native"
 
 # Compile input bridge & menu bar app
 swiftc -O "$ROOT/native/mac_input_bridge.swift" -o "$APP_RES/native/mac_input_bridge"
-swiftc -O "$ROOT/native/PocketPadMenuBar.swift" -o "$MACOS/PocketPad"
+swiftc -O "$ROOT/native/SikPadMenuBar.swift" -o "$MACOS/SikPad"
 
 # Copy server, web UI, and SDKs
 cp "$ROOT/server.mjs" "$ROOT/package.json" "$APP_RES/"
@@ -25,17 +25,17 @@ cat > "$CONTENTS/Info.plist" << 'PLIST'
 <plist version="1.0">
 <dict>
   <key>CFBundleName</key>
-  <string>PocketPad</string>
+  <string>SikPad</string>
   <key>CFBundleDisplayName</key>
-  <string>PocketPad</string>
+  <string>SikPad</string>
   <key>CFBundleIdentifier</key>
-  <string>com.pocketpad.host</string>
+  <string>com.sikpad.host</string>
   <key>CFBundleVersion</key>
   <string>1.0.0</string>
   <key>CFBundleShortVersionString</key>
   <string>1.0.0</string>
   <key>CFBundleExecutable</key>
-  <string>PocketPad</string>
+  <string>SikPad</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>LSMinimumSystemVersion</key>

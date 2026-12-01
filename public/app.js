@@ -56,45 +56,6 @@ const scaleSlider = document.getElementById('scaleSlider');
 const scaleLabel = document.getElementById('scaleLabel');
 const resetLayoutBtn = document.getElementById('resetLayoutBtn');
 const gyroInfoText = document.getElementById('gyroInfoText');
-const pairGate = document.getElementById('pairGate');
-const pairMessage = document.getElementById('pairMessage');
-const scanQrBtn = document.getElementById('scanQrBtn');
-const qrVideo = document.getElementById('qrVideo');
-const scanStatus = document.getElementById('scanStatus');
-const manualPairForm = document.getElementById('manualPairForm');
-const manualPairInput = document.getElementById('manualPairInput');
-
-const urlParams = new URLSearchParams(location.search);
-let pairToken = urlParams.get('pair') || '';
-
-function loadSavedPairToken() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(PAIR_KEY) || 'null');
-    if (saved?.token && saved.expiresAt > Date.now()) return saved.token;
-  } catch { /* ignore */ }
-  return '';
-}
-
-function savePairToken(token) {
-  try {
-    localStorage.setItem(PAIR_KEY, JSON.stringify({
-      token,
-      expiresAt: Date.now() + 24 * 60 * 60 * 1000,
-    }));
-  } catch { /* ignore */ }
-}
-
-function clearSavedPairToken() {
-  try { localStorage.removeItem(PAIR_KEY); } catch { /* ignore */ }
-}
-
-if (!pairToken) {
-  pairToken = loadSavedPairToken();
-}
-if (pairToken) {
-  const manifestLink = document.querySelector('link[rel="manifest"]');
-  if (manifestLink) manifestLink.href = `/manifest.json?pair=${encodeURIComponent(pairToken)}`;
-}
 
 let ws = null;
 let dirty = false;
@@ -157,106 +118,10 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') syncWakeLock();
 });
 
-// --- Scan-to-Pair & WebSocket Connection ---
-function lockController(message) {
-  padSurface.hidden = true;
-  pairGate.hidden = false;
-  if (message) pairMessage.textContent = message;
-}
-
-function unlockController() {
-  pairGate.hidden = true;
-  padSurface.hidden = false;
-}
-
-manualPairForm.addEventListener('submit', (e) => {
-  e.preventDefault();
-  const code = manualPairInput.value.trim().toUpperCase();
-  if (!code) return;
-  pairToken = code;
-  connect();
-});
-
-let scanStream = null;
-scanQrBtn.addEventListener('click', async () => {
-  if (scanStream) {
-    scanStream.getTracks().forEach((t) => t.stop());
-    scanStream = null;
-    qrVideo.hidden = true;
-    scanQrBtn.textContent = 'Scan QR with Camera';
-    scanStatus.textContent = '';
-    return;
-  }
-
-  if (!navigator.mediaDevices?.getUserMedia) {
-    scanStatus.textContent = window.isSecureContext
-      ? 'Camera unavailable. Use your iPhone/iPad Camera app to scan the Mac QR code.'
-      : 'In-browser camera requires HTTPS. Use your iPhone/iPad Camera app to scan the Mac QR code.';
-    return;
-  }
-
-  try {
-    scanStream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: 'environment' } },
-      audio: false,
-    });
-    qrVideo.srcObject = scanStream;
-    qrVideo.hidden = false;
-    await qrVideo.play();
-    scanQrBtn.textContent = 'Stop Camera';
-    scanStatus.textContent = 'Point camera at the Mac Host QR code…';
-
-    const hasNative = 'BarcodeDetector' in window;
-    const detector = hasNative ? new BarcodeDetector({ formats: ['qr_code'] }) : null;
-    const canvas = document.createElement('canvas');
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-
-    const handleCode = (rawValue) => {
-      if (!rawValue || !rawValue.includes('pair=')) return false;
-      scanStream.getTracks().forEach((t) => t.stop());
-      scanStream = null;
-      location.href = rawValue;
-      return true;
-    };
-
-    const tick = async () => {
-      if (!scanStream) return;
-      try {
-        if (detector) {
-          const codes = await detector.detect(qrVideo);
-          for (const c of codes) {
-            if (handleCode(c.rawValue)) return;
-          }
-        } else if (typeof window.jsQR === 'function' && qrVideo.readyState >= 2) {
-          const w = qrVideo.videoWidth;
-          const h = qrVideo.videoHeight;
-          if (w > 0 && h > 0) {
-            canvas.width = w;
-            canvas.height = h;
-            ctx.drawImage(qrVideo, 0, 0, w, h);
-            const img = ctx.getImageData(0, 0, w, h);
-            const code = window.jsQR(img.data, w, h, { inversionAttempts: 'dontInvert' });
-            if (code && handleCode(code.data)) return;
-          }
-        }
-      } catch { /* ignore frame error */ }
-      requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
-  } catch (err) {
-    scanStatus.textContent = `Camera permission denied or unavailable (${err.message || 'error'}). Use your iPhone Camera app instead.`;
-  }
-});
-
+// --- WebSocket Connection ---
 function connect() {
-  if (!pairToken) {
-    lockController('To use SikPad as a controller, open SikPad Host on your Mac and scan the QR code with your iPhone or iPad Camera.');
-    hudBanner.textContent = 'Scan QR to connect';
-    return;
-  }
-
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-  const url = `${proto}://${location.host}/?role=controller&pair=${encodeURIComponent(pairToken)}&name=${encodeURIComponent(navigator.platform || 'iOS')}`;
+  const url = `${proto}://${location.host}/?role=controller&name=${encodeURIComponent(navigator.platform || 'iOS')}`;
   ws = new WebSocket(url);
 
   ws.addEventListener('open', () => {
@@ -270,12 +135,6 @@ function connect() {
     try { msg = JSON.parse(ev.data); } catch { return; }
     if (msg.type === 'welcome') {
       playerBadge.textContent = `P${msg.player}`;
-      savePairToken(pairToken);
-      unlockController();
-    } else if (msg.type === 'pair_required') {
-      connDot.classList.remove('connected');
-      clearSavedPairToken();
-      lockController(msg.message || 'QR pairing expired. Please scan the QR code on your Mac Host.');
     } else if (msg.type === 'pong') {
       const rtt = Math.round(performance.now() - msg.t);
       pingBadge.textContent = `${rtt} ms`;
@@ -286,12 +145,8 @@ function connect() {
     }
   });
 
-  ws.addEventListener('close', (ev) => {
+  ws.addEventListener('close', () => {
     connDot.classList.remove('connected');
-    if (ev.code === 4001) {
-      hudBanner.textContent = 'Scan QR to connect';
-      return;
-    }
     hudBanner.textContent = 'Reconnecting…';
     setTimeout(connect, 1200);
   });

@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="light dark">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <title>PocketPad Controller</title>
+  <title>SikPad Controller</title>
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="icon" type="image/svg+xml" href="/icon.svg">
   <link rel="manifest" href="/manifest.json">
@@ -38,7 +38,7 @@
     </div>
   </header>
 
-  <main id="padSurface" class="pad-surface" hidden>
+  <main id="padSurface" class="pad-surface">
     <!-- Shoulder / Trigger Clusters -->
     <div class="control-group shoulder-left" data-control="shouldersLeft">
       <button type="button" class="shoulder-btn trigger-btn" data-btn="l2">LT</button>
@@ -107,26 +107,6 @@
     </div>
   </main>
 
-  <!-- Scan-to-Pair Gate: controller stays locked until paired via Mac QR scan -->
-  <section id="pairGate" class="pair-gate" aria-labelledby="pairTitle">
-    <div class="pair-card">
-      <div class="xbox-orb pair-orb" aria-hidden="true"><span>✕</span></div>
-      <h1 id="pairTitle">Scan QR Code to Play</h1>
-      <p id="pairMessage" class="pair-msg">
-        To use SikPad as a controller, open <strong>SikPad Host</strong> on your Mac and scan the QR code with your iPhone or iPad Camera.
-      </p>
-      <div class="pair-actions">
-        <button type="button" id="scanQrBtn" class="pair-primary-btn">Scan QR with Camera</button>
-      </div>
-      <form id="manualPairForm" class="manual-pair-form">
-        <input id="manualPairInput" type="text" maxlength="10" placeholder="Or enter code (e.g. ACB758)" autocomplete="off" autocapitalize="characters" aria-label="Pairing code">
-        <button type="submit" class="pill-btn">Pair</button>
-      </form>
-      <video id="qrVideo" class="qr-video" playsinline muted hidden></video>
-      <p id="scanStatus" class="pair-hint"></p>
-    </div>
-  </section>
-
   <!-- Native Modal Settings Dialog -->
   <dialog id="settingsDialog" closedby="any" aria-labelledby="settingsTitle">
     <div class="dialog-header">
@@ -184,7 +164,6 @@
     </div>
   </dialog>
 
-  <script src="/jsqr.js"></script>
   <script type="module" src="/app.js"></script>
 </body>
 </html>
