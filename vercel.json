@@ -7,6 +7,7 @@
     { "source": "/style.css", "destination": "/public/style.css" },
     { "source": "/app.js", "destination": "/public/app.js" },
     { "source": "/qr.js", "destination": "/public/qr.js" },
+    { "source": "/jsqr.js", "destination": "/public/jsqr.js" },
     { "source": "/manifest.json", "destination": "/public/manifest.json" },
     { "source": "/icon.svg", "destination": "/public/icon.svg" },
     { "source": "/icon-512.png", "destination": "/public/icon-512.png" },

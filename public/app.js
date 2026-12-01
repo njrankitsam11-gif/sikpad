@@ -139,35 +139,72 @@ function unlockController() {
 
 let scanStream = null;
 scanQrBtn.addEventListener('click', async () => {
-  if (!('BarcodeDetector' in window) || !navigator.mediaDevices?.getUserMedia) {
-    scanStatus.textContent = 'Use your iPhone or iPad Camera app to scan the QR code on your Mac Host.';
+  if (scanStream) {
+    scanStream.getTracks().forEach((t) => t.stop());
+    scanStream = null;
+    qrVideo.hidden = true;
+    scanQrBtn.textContent = 'Scan QR with Camera';
+    scanStatus.textContent = '';
     return;
   }
+
+  if (!navigator.mediaDevices?.getUserMedia) {
+    scanStatus.textContent = window.isSecureContext
+      ? 'Camera unavailable. Use your iPhone/iPad Camera app to scan the Mac QR code.'
+      : 'In-browser camera requires HTTPS. Use your iPhone/iPad Camera app to scan the Mac QR code.';
+    return;
+  }
+
   try {
-    scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    scanStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' } },
+      audio: false,
+    });
     qrVideo.srcObject = scanStream;
     qrVideo.hidden = false;
     await qrVideo.play();
+    scanQrBtn.textContent = 'Stop Camera';
     scanStatus.textContent = 'Point camera at the Mac Host QR code…';
-    const detector = new BarcodeDetector({ formats: ['qr_code'] });
+
+    const hasNative = 'BarcodeDetector' in window;
+    const detector = hasNative ? new BarcodeDetector({ formats: ['qr_code'] }) : null;
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+    const handleCode = (rawValue) => {
+      if (!rawValue || !rawValue.includes('pair=')) return false;
+      scanStream.getTracks().forEach((t) => t.stop());
+      scanStream = null;
+      location.href = rawValue;
+      return true;
+    };
+
     const tick = async () => {
       if (!scanStream) return;
       try {
-        const codes = await detector.detect(qrVideo);
-        for (const c of codes) {
-          if (c.rawValue && c.rawValue.includes('pair=')) {
-            scanStream.getTracks().forEach((t) => t.stop());
-            scanStream = null;
-            location.href = c.rawValue;
-            return;
+        if (detector) {
+          const codes = await detector.detect(qrVideo);
+          for (const c of codes) {
+            if (handleCode(c.rawValue)) return;
+          }
+        } else if (typeof window.jsQR === 'function' && qrVideo.readyState >= 2) {
+          const w = qrVideo.videoWidth;
+          const h = qrVideo.videoHeight;
+          if (w > 0 && h > 0) {
+            canvas.width = w;
+            canvas.height = h;
+            ctx.drawImage(qrVideo, 0, 0, w, h);
+            const img = ctx.getImageData(0, 0, w, h);
+            const code = window.jsQR(img.data, w, h, { inversionAttempts: 'dontInvert' });
+            if (code && handleCode(code.data)) return;
           }
         }
       } catch { /* ignore frame error */ }
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
-  } catch {
-    scanStatus.textContent = 'Camera unavailable here—use your iPhone/iPad Camera app to scan the Mac QR code.';
+  } catch (err) {
+    scanStatus.textContent = `Camera permission denied or unavailable (${err.message || 'error'}). Use your iPhone Camera app instead.`;
   }
 });
 
