@@ -1,6 +1,89 @@
 import Cocoa
+import CoreImage
 import Foundation
 import ApplicationServices
+
+class QRPopupWindowController: NSWindowController {
+    private let imageView = NSImageView()
+    private let urlLabel = NSTextField(labelWithString: "Starting server…")
+    private let statusLabel = NSTextField(labelWithString: "Scan with iPhone or iPad Camera")
+
+    convenience init() {
+        let win = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 320, height: 390),
+            styleMask: [.titled, .closable],
+            backing: .buffered,
+            defer: false
+        )
+        win.title = "SikPad — Scan to Connect"
+        win.isReleasedWhenClosed = false
+        win.level = .floating
+        win.center()
+        self.init(window: win)
+        setupUI()
+    }
+
+    private func setupUI() {
+        guard let content = window?.contentView else { return }
+
+        let stack = NSStackView()
+        stack.orientation = .vertical
+        stack.alignment = .centerX
+        stack.spacing = 12
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        content.addSubview(stack)
+
+        NSLayoutConstraint.activate([
+            stack.topAnchor.constraint(equalTo: content.topAnchor, constant: 20),
+            stack.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 20),
+            stack.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -20),
+            stack.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -20),
+        ])
+
+        imageView.imageScaling = .scaleProportionallyUpOrDown
+        imageView.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            imageView.widthAnchor.constraint(equalToConstant: 240),
+            imageView.heightAnchor.constraint(equalToConstant: 240),
+        ])
+
+        statusLabel.font = NSFont.systemFont(ofSize: 13, weight: .semibold)
+        statusLabel.alignment = .center
+
+        urlLabel.font = NSFont.monospacedSystemFont(ofSize: 11, weight: .regular)
+        urlLabel.textColor = .secondaryLabelColor
+        urlLabel.alignment = .center
+        urlLabel.isSelectable = true
+
+        stack.addArrangedSubview(statusLabel)
+        stack.addArrangedSubview(imageView)
+        stack.addArrangedSubview(urlLabel)
+    }
+
+    func update(pairUrl: String, playerCount: Int) {
+        urlLabel.stringValue = pairUrl
+        if playerCount > 0 {
+            statusLabel.stringValue = "Connected (\(playerCount) controller\(playerCount == 1 ? "" : "s")) ✓"
+        } else {
+            statusLabel.stringValue = "Scan with iPhone or iPad Camera"
+        }
+        imageView.image = makeQRImage(from: pairUrl, size: 240)
+    }
+
+    private func makeQRImage(from string: String, size: CGFloat) -> NSImage? {
+        guard let data = string.data(using: .utf8),
+              let filter = CIFilter(name: "CIQRCodeGenerator") else { return nil }
+        filter.setValue(data, forKey: "inputMessage")
+        filter.setValue("M", forKey: "inputCorrectionLevel")
+        guard let output = filter.outputImage else { return nil }
+        let scale = size / output.extent.width
+        let scaled = output.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+        let rep = NSCIImageRep(ciImage: scaled)
+        let nsImage = NSImage(size: rep.size)
+        nsImage.addRepresentation(rep)
+        return nsImage
+    }
+}
 
 class AppDelegate: NSObject, NSApplicationDelegate {
     var statusItem: NSStatusItem!
@@ -9,13 +92,15 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     var statusMenuItem: NSMenuItem!
     var httpsMenuItem: NSMenuItem!
     var accessMenuItem: NSMenuItem!
+    var qrWindow: QRPopupWindowController?
+    var pollTimer: Timer?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         if let button = statusItem.button {
-            if let img = NSImage(systemSymbolName: "gamecontroller.fill", accessibilityDescription: "PocketPad") {
+            if let img = NSImage(systemSymbolName: "gamecontroller.fill", accessibilityDescription: "SikPad") {
                 img.isTemplate = true
                 button.image = img
             } else {
@@ -24,12 +109,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         let menu = NSMenu()
-        statusMenuItem = NSMenuItem(title: "Starting PocketPad...", action: nil, keyEquivalent: "")
+        statusMenuItem = NSMenuItem(title: "Starting SikPad...", action: nil, keyEquivalent: "")
         statusMenuItem.isEnabled = false
         menu.addItem(statusMenuItem)
         menu.addItem(NSMenuItem.separator())
 
-        menu.addItem(NSMenuItem(title: "Open Host Dashboard (QR Code)", action: #selector(openHost), keyEquivalent: "h"))
+        menu.addItem(NSMenuItem(title: "Show QR Code Popup", action: #selector(showQRPopup), keyEquivalent: "r"))
+        menu.addItem(NSMenuItem(title: "Open Host Dashboard", action: #selector(openHost), keyEquivalent: "h"))
         menu.addItem(NSMenuItem(title: "Launch Playable Demo Game", action: #selector(openDemo), keyEquivalent: "d"))
         menu.addItem(NSMenuItem.separator())
 
@@ -40,15 +126,22 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(accessMenuItem)
 
         menu.addItem(NSMenuItem.separator())
-        menu.addItem(NSMenuItem(title: "Quit PocketPad", action: #selector(quitApp), keyEquivalent: "q"))
+        menu.addItem(NSMenuItem(title: "Quit SikPad", action: #selector(quitApp), keyEquivalent: "q"))
 
         statusItem.menu = menu
+        qrWindow = QRPopupWindowController()
 
         startServer()
         updateAccessibilityLabel()
+        showQRPopup()
+
+        pollTimer = Timer.scheduledTimer(withTimeInterval: 2.0, repeats: true) { [weak self] _ in
+            self?.refreshPairInfo()
+        }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        pollTimer?.invalidate()
         stopServer()
     }
 
@@ -98,6 +191,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                     let urlStr = line.replacingOccurrences(of: "iPhone/iPad URL :", with: "").trimmingCharacters(in: .whitespaces)
                     DispatchQueue.main.async {
                         self?.statusMenuItem.title = "Active: \(urlStr)"
+                        self?.refreshPairInfo()
                     }
                 }
             }
@@ -121,11 +215,33 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         serverProcess = nil
     }
 
+    func refreshPairInfo() {
+        let proto = useHttps ? "https" : "http"
+        guard let url = URL(string: "\(proto)://127.0.0.1:8765/api/info") else { return }
+        let task = URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in
+            guard let data = data,
+                  let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let pairUrl = json["pairUrl"] as? String else { return }
+            let players = (json["players"] as? [Any])?.count ?? 0
+            DispatchQueue.main.async {
+                self?.qrWindow?.update(pairUrl: pairUrl, playerCount: players)
+            }
+        }
+        task.resume()
+    }
+
     func updateAccessibilityLabel() {
         let trusted = AXIsProcessTrusted()
         accessMenuItem.title = trusted
             ? "Accessibility: Granted ✓"
             : "Grant Accessibility Permission…"
+    }
+
+    @objc func showQRPopup() {
+        refreshPairInfo()
+        qrWindow?.showWindow(nil)
+        qrWindow?.window?.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
     }
 
     @objc func openHost() {
