@@ -115,6 +115,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(NSMenuItem.separator())
 
         menu.addItem(NSMenuItem(title: "Show QR Code Popup", action: #selector(showQRPopup), keyEquivalent: "r"))
+        menu.addItem(NSMenuItem(title: "Open Hosted Admin Console", action: #selector(openHostedAdmin), keyEquivalent: "a"))
         menu.addItem(NSMenuItem(title: "Configure Mac Keys & Controls", action: #selector(openHost), keyEquivalent: "h"))
         menu.addItem(NSMenuItem(title: "Test in Demo Game", action: #selector(openDemo), keyEquivalent: "d"))
         menu.addItem(NSMenuItem.separator())
@@ -242,6 +243,21 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         qrWindow?.showWindow(nil)
         qrWindow?.window?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    @objc func openHostedAdmin() {
+        let proto = useHttps ? "https" : "http"
+        guard let url = URL(string: "\(proto)://127.0.0.1:8765/api/info") else { return }
+        let task = URLSession.shared.dataTask(with: url) { data, _, _ in
+            guard let data = data,
+                  let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let adminStr = json["hostedAdminUrl"] as? String,
+                  let adminUrl = URL(string: adminStr) else { return }
+            DispatchQueue.main.async {
+                NSWorkspace.shared.open(adminUrl)
+            }
+        }
+        task.resume()
     }
 
     @objc func openHost() {

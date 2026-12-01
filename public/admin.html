@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>SikPad Admin Console</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: light-dark(#f3f6fb, #0b0f17);
+      --card: light-dark(#ffffff, #141c28);
+      --surface-alt: light-dark(#e5ebf5, #1b2434);
+      --text: light-dark(#0f172a, #f3f4f6);
+      --muted: light-dark(#475569, #94a3b8);
+      --border: light-dark(rgba(15, 23, 42, 0.12), rgba(255, 255, 255, 0.12));
+      --accent: light-dark(#107c10, #22c55e);
+      accent-color: var(--accent);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 1.5rem;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .container { max-width: 1060px; margin: 0 auto; display: grid; gap: 1.25rem; }
+    header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
+    h1 { margin: 0; font-size: 1.6rem; text-wrap: balance; }
+    .pill-status {
+      display: inline-flex; align-items: center; gap: 0.45rem;
+      padding: 0.35rem 0.8rem; border-radius: 999px;
+      border: 1px solid var(--border); background: var(--card);
+      font-size: 0.82rem; font-weight: 700;
+    }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: #ef4444; }
+    .dot.ok { background: #22c55e; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1.2rem;
+    }
+    .card h2 { margin: 0 0 0.75rem; font-size: 1.05rem; }
+    .connect-bar { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
+    input[type="text"], input[type="password"], select, button {
+      font: inherit;
+      padding: 0.5rem 0.8rem;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+    }
+    .connect-bar input { flex: 1 1 220px; min-inline-size: 0; }
+    .btn-primary {
+      background: var(--accent); color: #0b0f17; border-color: transparent; font-weight: 700; cursor: pointer;
+    }
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.14); color: #ef4444; border-color: rgba(239, 68, 68, 0.4); font-weight: 600; cursor: pointer;
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.25rem; }
+    .qr-wrap { display: flex; flex-direction: column; align-items: center; gap: 0.75rem; text-align: center; }
+    .url-pill {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.84rem;
+      padding: 0.4rem 0.75rem; border-radius: 8px; border: 1px solid var(--border); overflow-wrap: anywhere;
+    }
+    .status-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.45rem 0; border-bottom: 1px solid var(--border); }
+    .status-row:last-child { border-bottom: none; }
+    .keymap-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); gap: 0.55rem; }
+    .keymap-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 0.4rem;
+      padding: 0.4rem 0.55rem; border-radius: 10px; background: var(--surface-alt); font-size: 0.85rem; font-weight: 700;
+    }
+    .keymap-item select { padding: 0.25rem 0.4rem; font-size: 0.8rem; }
+    .player-list { display: grid; gap: 0.5rem; }
+    .player-row {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem;
+      padding: 0.6rem 0.8rem; border-radius: 12px; background: var(--surface-alt);
+    }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>SikPad Admin Console</h1>
+        <p class="muted" style="margin:0.25rem 0 0">Modify controls, manage connected phones, and connect over a secure TLS line</p>
+      </div>
+      <div class="pill-status">
+        <span id="connDot" class="dot"></span>
+        <span id="connLabel">Disconnected</span>
+      </div>
+    </header>
+
+    <section class="card">
+      <h2>Secure Line Connection</h2>
+      <form id="connectForm" class="connect-bar">
+        <input id="hostInput" type="text" placeholder="Host URL (e.g. https://xxxx.trycloudflare.com or http://localhost:8765)" required>
+        <input id="tokenInput" type="password" placeholder="Admin Token" aria-label="Admin Token">
+        <button type="submit" class="btn-primary">Connect</button>
+      </form>
+      <p id="connectHint" class="muted" style="margin:0.6rem 0 0">
+        Tip: Click <strong>Open Hosted Admin Console</strong> from your Mac menu bar icon to auto-fill your secure host &amp; token.
+      </p>
+    </section>
+
+    <div class="grid">
+      <section class="card qr-wrap">
+        <h2>Controller QR Code</h2>
+        <div id="qrBox"></div>
+        <div id="controllerUrl" class="url-pill">Connect to a host first</div>
+      </section>
+
+      <section class="card">
+        <h2>Modify Controls &amp; Tuning</h2>
+        <div class="status-row">
+          <span>Control Preset</span>
+          <select id="presetSelect" aria-label="Control Preset"></select>
+        </div>
+        <div class="status-row">
+          <span>Left Stick</span>
+          <select id="leftStickMode">
+            <option value="wasd">WASD</option>
+            <option value="arrows">Arrow Keys</option>
+            <option value="none">Disabled</option>
+          </select>
+        </div>
+        <div class="status-row">
+          <span>Right Stick</span>
+          <select id="rightStickMode">
+            <option value="mouse">Mouse Look</option>
+            <option value="ijkl">IJKL Keys</option>
+            <option value="none">Disabled</option>
+          </select>
+        </div>
+        <div class="status-row">
+          <span>Mouse Sensitivity (<strong id="sensVal">16</strong>)</span>
+          <input type="range" id="sensSlider" min="4" max="36" step="1" value="16">
+        </div>
+        <div class="status-row">
+          <span>Stick Deadzone (<strong id="dzVal">0.25</strong>)</span>
+          <input type="range" id="dzSlider" min="0.05" max="0.50" step="0.05" value="0.25">
+        </div>
+        <div id="bridgeStatus" class="muted" style="margin-top:0.6rem">Waiting for host…</div>
+      </section>
+    </div>
+
+    <section class="card">
+      <h2>Connected Controllers</h2>
+      <div id="playerList" class="player-list">
+        <span class="muted">No controllers connected yet.</span>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Button Key-Mapping (Auto-Saved on Host)</h2>
+      <div id="keymapGrid" class="keymap-grid"></div>
+    </section>
+  </div>
+
+  <script type="module">
+    import { renderQrSvg } from '/qr.js';
+
+    const STORE_KEY = 'sikpad_admin_conn_v1';
+    const BUTTONS = ['a', 'b', 'x', 'y', 'l1', 'r1', 'l2', 'r2', 'start', 'select'];
+    const DEFAULT_KEYS = ['', 'space', 'enter', 'esc', 'tab', 'shift', 'ctrl', 'alt', 'cmd', 'up', 'down', 'left', 'right', 'w', 'a', 's', 'd', 'e', 'q', 'r', 'f', 'c', 'v', 'x', 'z', '1', '2', '3', '4', 'mouse:left', 'mouse:right'];
+
+    const params = new URLSearchParams(location.search);
+    const saved = (() => { try { return JSON.parse(localStorage.getItem(STORE_KEY) || '{}'); } catch { return {}; } })();
+
+    const hostInput = document.getElementById('hostInput');
+    const tokenInput = document.getElementById('tokenInput');
+    const connectForm = document.getElementById('connectForm');
+    const connDot = document.getElementById('connDot');
+    const connLabel = document.getElementById('connLabel');
+    const connectHint = document.getElementById('connectHint');
+    const qrBox = document.getElementById('qrBox');
+    const controllerUrlEl = document.getElementById('controllerUrl');
+    const presetSelect = document.getElementById('presetSelect');
+    const leftStickMode = document.getElementById('leftStickMode');
+    const rightStickMode = document.getElementById('rightStickMode');
+    const sensSlider = document.getElementById('sensSlider');
+    const dzSlider = document.getElementById('dzSlider');
+    const sensVal = document.getElementById('sensVal');
+    const dzVal = document.getElementById('dzVal');
+    const bridgeStatus = document.getElementById('bridgeStatus');
+    const playerList = document.getElementById('playerList');
+    const keymapGrid = document.getElementById('keymapGrid');
+
+    hostInput.value = params.get('host') || saved.host || (location.hostname === 'localhost' ? location.origin : 'http://localhost:8765');
+    tokenInput.value = params.get('token') || saved.token || '';
+
+    const keySelects = {};
+    function buildKeymap(keysList) {
+      keymapGrid.innerHTML = '';
+      for (const btn of BUTTONS) {
+        const wrap = document.createElement('div');
+        wrap.className = 'keymap-item';
+        const label = document.createElement('span');
+        label.textContent = btn.toUpperCase();
+        const sel = document.createElement('select');
+        for (const k of keysList) {
+          const opt = document.createElement('option');
+          opt.value = k;
+          opt.textContent = k || 'None';
+          sel.appendChild(opt);
+        }
+        sel.addEventListener('change', () => {
+          if (ws?.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: 'set_button', button: btn, target: sel.value }));
+          }
+        });
+        wrap.append(label, sel);
+        keymapGrid.appendChild(wrap);
+        keySelects[btn] = sel;
+      }
+    }
+    buildKeymap(DEFAULT_KEYS);
+
+    let ws = null;
+
+    function toWsBase(httpUrl) {
+      return httpUrl.trim().replace(/\/$/, '').replace(/^http(s?):\/\//i, (_, s) => (s ? 'wss://' : 'ws://'));
+    }
+
+    async function connectToHost() {
+      const rawHost = hostInput.value.trim().replace(/\/$/, '');
+      const token = tokenInput.value.trim();
+      if (!rawHost) return;
+      localStorage.setItem(STORE_KEY, JSON.stringify({ host: rawHost, token }));
+
+      if (ws) ws.close();
+
+      try {
+        const info = await fetch(`${rawHost}/api/info`).then((r) => r.json());
+        presetSelect.innerHTML = '';
+        for (const [id, label] of Object.entries(info.presets || {})) {
+          const opt = document.createElement('option');
+          opt.value = id;
+          opt.textContent = label;
+          if (id === info.preset) opt.selected = true;
+          presetSelect.appendChild(opt);
+        }
+        if (info.availableKeys) buildKeymap(info.availableKeys);
+        const qrTarget = info.tunnelUrl
+          ? `${location.origin}/?host=${encodeURIComponent(info.tunnelUrl)}`
+          : info.primaryUrl;
+        controllerUrlEl.textContent = qrTarget;
+        qrBox.innerHTML = renderQrSvg(qrTarget, 190);
+      } catch {
+        // Proceed to WS even if CORS/info fetch is blocked
+      }
+
+      const wsBase = toWsBase(rawHost);
+      const isTls = wsBase.startsWith('wss://');
+      ws = new WebSocket(`${wsBase}/?role=host&token=${encodeURIComponent(token)}`);
+
+      ws.addEventListener('open', () => {
+        connDot.classList.add('ok');
+        connLabel.textContent = isTls ? 'Secure TLS Line (wss://)' : 'Connected (Local)';
+        connectHint.textContent = isTls ? 'Encrypted TLS connection active.' : 'Connected to local host. Enable HTTPS or Tunnel in SikPad.app for a TLS-encrypted line.';
+      });
+
+      ws.addEventListener('message', (ev) => {
+        const msg = JSON.parse(ev.data);
+        if (msg.type === 'auth_error') {
+          connDot.classList.remove('ok');
+          connLabel.textContent = 'Auth Failed';
+          connectHint.textContent = msg.message;
+        } else if (msg.type === 'host_status') {
+          if (msg.preset) presetSelect.value = msg.preset;
+          const cfg = msg.config || {};
+          leftStickMode.value = cfg.leftStickMode || 'none';
+          rightStickMode.value = cfg.rightStickMode || 'none';
+          sensSlider.value = cfg.mouseSensitivity ?? 16;
+          sensVal.textContent = sensSlider.value;
+          dzSlider.value = cfg.deadzone ?? 0.25;
+          dzVal.textContent = Number(dzSlider.value).toFixed(2);
+          for (const btn of BUTTONS) {
+            if (keySelects[btn]) keySelects[btn].value = (cfg.buttons && cfg.buttons[btn]) || '';
+          }
+          bridgeStatus.textContent = msg.bridgeTrusted
+            ? 'macOS Accessibility active — ready for any Mac game.'
+            : 'Accessibility permission needed on Mac for OS key/mouse injection.';
+          renderPlayers(msg.players || []);
+        }
+      });
+
+      ws.addEventListener('close', () => {
+        connDot.classList.remove('ok');
+        if (connLabel.textContent !== 'Auth Failed') connLabel.textContent = 'Disconnected';
+      });
+    }
+
+    function renderPlayers(players) {
+      if (!players.length) {
+        playerList.innerHTML = '<span class="muted">No controllers connected yet.</span>';
+        return;
+      }
+      playerList.innerHTML = '';
+      for (const p of players) {
+        const row = document.createElement('div');
+        row.className = 'player-row';
+        row.innerHTML = `<strong>Player ${p.player} <span class="muted">(${p.name})</span></strong>`;
+        const actions = document.createElement('div');
+        actions.style.display = 'flex';
+        actions.style.gap = '0.45rem';
+
+        const pingBtn = document.createElement('button');
+        pingBtn.type = 'button';
+        pingBtn.textContent = 'Ping HUD';
+        pingBtn.addEventListener('click', () => {
+          ws?.send(JSON.stringify({ type: 'test_hud', player: p.player, text: 'Admin Console Connected ✓' }));
+        });
+
+        const kickBtn = document.createElement('button');
+        kickBtn.type = 'button';
+        kickBtn.className = 'btn-danger';
+        kickBtn.textContent = 'Disconnect';
+        kickBtn.addEventListener('click', () => {
+          ws?.send(JSON.stringify({ type: 'kick_player', player: p.player }));
+        });
+
+        actions.append(pingBtn, kickBtn);
+        row.appendChild(actions);
+        playerList.appendChild(row);
+      }
+    }
+
+    connectForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      connectToHost();
+    });
+
+    presetSelect.addEventListener('change', () => {
+      ws?.send(JSON.stringify({ type: 'set_preset', preset: presetSelect.value }));
+    });
+
+    function sendTuning() {
+      sensVal.textContent = sensSlider.value;
+      dzVal.textContent = Number(dzSlider.value).toFixed(2);
+      ws?.send(JSON.stringify({
+        type: 'set_tuning',
+        leftStickMode: leftStickMode.value,
+        rightStickMode: rightStickMode.value,
+        mouseSensitivity: Number(sensSlider.value),
+        deadzone: Number(dzSlider.value),
+      }));
+    }
+    leftStickMode.addEventListener('change', sendTuning);
+    rightStickMode.addEventListener('change', sendTuning);
+    sensSlider.addEventListener('input', sendTuning);
+    dzSlider.addEventListener('input', sendTuning);
+
+    if (hostInput.value) connectToHost();
+  </script>
+</body>
+</html>

@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import dgram from 'node:dgram';
 import fs from 'node:fs';
@@ -14,6 +14,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 8765);
 const UDP_PORT = Number(process.env.UDP_PORT || 8766);
 const USE_HTTPS = process.argv.includes('--https');
+const USE_TUNNEL = process.argv.includes('--tunnel');
+const HOSTED_ADMIN_BASE = 'https://sikpad.vercel.app/admin';
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -82,6 +84,44 @@ const controllers = new Map(); // playerNum -> { client, name, lastState }
 const gameClients = new Set();
 const hostClients = new Set();
 
+const ADMIN_TOKEN_FILE = path.join(DATA_DIR, 'admin_token.json');
+function loadOrCreateAdminToken() {
+  try {
+    if (fs.existsSync(ADMIN_TOKEN_FILE)) {
+      const saved = JSON.parse(fs.readFileSync(ADMIN_TOKEN_FILE, 'utf8'));
+      if (saved.token) return saved.token;
+    }
+  } catch { /* ignore */ }
+  const fresh = crypto.randomBytes(8).toString('hex');
+  try { fs.writeFileSync(ADMIN_TOKEN_FILE, JSON.stringify({ token: fresh })); } catch { /* ignore */ }
+  return fresh;
+}
+const adminToken = loadOrCreateAdminToken();
+let tunnelUrl = null;
+let tunnelProc = null;
+
+function startTunnel() {
+  if (!USE_TUNNEL || tunnelProc) return;
+  try {
+    tunnelProc = spawn('cloudflared', ['tunnel', '--url', `http://127.0.0.1:${PORT}`], {
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    const onOut = (chunk) => {
+      const m = chunk.toString().match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/i);
+      if (m) {
+        tunnelUrl = m[0];
+        console.log(`  Secure Tunnel   : ${tunnelUrl}`);
+        emitHostSnapshot();
+      }
+    };
+    tunnelProc.stdout.on('data', onOut);
+    tunnelProc.stderr.on('data', onOut);
+    tunnelProc.on('error', () => {
+      console.warn('[tunnel] cloudflared not installed. Install with `brew install cloudflared` for public HTTPS tunnels.');
+    });
+  } catch { /* ignore */ }
+}
+
 function nextPlayerSlot() {
   for (let p = 1; p <= 4; p++) {
     if (!controllers.has(p)) return p;
@@ -95,6 +135,9 @@ function resolveStaticPath(reqPath) {
   }
   if (reqPath === '/host') {
     return path.join(__dirname, 'public', 'host.html');
+  }
+  if (reqPath === '/admin') {
+    return path.join(__dirname, 'public', 'admin.html');
   }
   if (reqPath === '/demo') {
     return path.join(__dirname, 'examples', 'space-dodge.html');
@@ -111,16 +154,34 @@ function resolveStaticPath(reqPath) {
 function handleHttp(req, res) {
   const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
 
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204, {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type',
+    });
+    res.end();
+    return;
+  }
+
   if (url.pathname === '/api/info') {
     const ips = getLanIPs();
     const proto = USE_HTTPS ? 'https' : 'http';
     const primaryIp = ips[0]?.address || 'localhost';
-    res.writeHead(200, { 'Content-Type': 'application/json' });
+    const primaryUrl = `${proto}://${primaryIp}:${PORT}`;
+    const secureHost = tunnelUrl || (USE_HTTPS ? primaryUrl : primaryUrl);
+    res.writeHead(200, {
+      'Content-Type': 'application/json',
+      'Access-Control-Allow-Origin': '*',
+    });
     res.end(JSON.stringify({
       protocol: proto,
       port: PORT,
       udpPort: UDP_PORT,
-      primaryUrl: `${proto}://${primaryIp}:${PORT}`,
+      primaryUrl,
+      tunnelUrl,
+      adminToken,
+      hostedAdminUrl: `${HOSTED_ADMIN_BASE}?host=${encodeURIComponent(secureHost)}&token=${encodeURIComponent(adminToken)}`,
       urls: ips.map((x) => `${proto}://${x.address}:${PORT}`),
       bridgeTrusted: mapper.trusted,
       bridgeEnabled: mapper.enabled,
@@ -183,6 +244,7 @@ function emitHostSnapshot() {
     bridgeEnabled: mapper.enabled,
     preset: mapper.presetId,
     config: mapper.config,
+    tunnelUrl,
     players: Array.from(controllers.entries()).map(([player, info]) => ({
       player,
       name: info.name,
@@ -277,6 +339,13 @@ wss.on('connection', (client, req) => {
   }
 
   if (role === 'host') {
+    const reqToken = url.searchParams.get('token');
+    const isLocalOrigin = (req.headers.host || '').startsWith('localhost') || (req.headers.host || '').startsWith('127.0.0.1');
+    if (reqToken !== adminToken && !isLocalOrigin) {
+      client.send(JSON.stringify({ type: 'auth_error', message: 'Invalid or missing Admin Token.' }));
+      client.close(4003);
+      return;
+    }
     hostClients.add(client);
     emitHostSnapshot();
 
@@ -299,6 +368,18 @@ wss.on('connection', (client, req) => {
       } else if (msg.type === 'set_tuning') {
         mapper.updateTuning(msg);
         emitHostSnapshot();
+      } else if (msg.type === 'kick_player') {
+        const target = controllers.get(Number(msg.player));
+        if (target) {
+          target.client.close(4002);
+          controllers.delete(Number(msg.player));
+          emitHostSnapshot();
+        }
+      } else if (msg.type === 'test_hud') {
+        const target = controllers.get(Number(msg.player || 1));
+        if (target && target.client.readyState === 1) {
+          target.client.send(JSON.stringify({ type: 'hud', text: String(msg.text || 'SikPad Admin Ping') }));
+        }
       } else if (msg.type === 'refresh_status') {
         emitHostSnapshot();
       }
@@ -333,6 +414,7 @@ udpServer.on('message', (buf, rinfo) => {
 udpServer.bind(UDP_PORT, '0.0.0.0');
 
 server.listen(PORT, '0.0.0.0', () => {
+  startTunnel();
   const ips = getLanIPs();
   const proto = USE_HTTPS ? 'https' : 'http';
   const wsProto = USE_HTTPS ? 'wss' : 'ws';
@@ -361,6 +443,7 @@ server.listen(PORT, '0.0.0.0', () => {
 });
 
 process.on('SIGINT', () => {
+  if (tunnelProc) tunnelProc.kill();
   mapper.close();
   udpServer.close();
   server.close(() => process.exit(0));

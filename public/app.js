@@ -120,8 +120,17 @@ document.addEventListener('visibilitychange', () => {
 
 // --- WebSocket Connection ---
 function connect() {
-  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-  const url = `${proto}://${location.host}/?role=controller&name=${encodeURIComponent(navigator.platform || 'iOS')}`;
+  const params = new URLSearchParams(location.search);
+  const customHost = params.get('host');
+  let url;
+  if (customHost) {
+    const clean = customHost.replace(/^http(s?):\/\//i, (_, s) => (s ? 'wss://' : 'ws://'));
+    const base = clean.startsWith('ws://') || clean.startsWith('wss://') ? clean : `wss://${clean}`;
+    url = `${base.replace(/\/$/, '')}/?role=controller&name=${encodeURIComponent(navigator.platform || 'iOS')}`;
+  } else {
+    const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+    url = `${proto}://${location.host}/?role=controller&name=${encodeURIComponent(navigator.platform || 'iOS')}`;
+  }
   ws = new WebSocket(url);
 
   ws.addEventListener('open', () => {
