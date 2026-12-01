@@ -81,7 +81,30 @@ const udpSubscribers = new Map(); // "ip:port" -> { address, port, lastSeen }
 const controllers = new Map(); // playerNum -> { client, name, lastState }
 const gameClients = new Set();
 const hostClients = new Set();
-let pairToken = crypto.randomBytes(3).toString('hex').toUpperCase();
+
+const PAIR_FILE = path.join(DATA_DIR, 'pair_token.json');
+function loadOrCreatePairToken() {
+  try {
+    if (fs.existsSync(PAIR_FILE)) {
+      const saved = JSON.parse(fs.readFileSync(PAIR_FILE, 'utf8'));
+      if (saved.token && saved.expiresAt > Date.now()) {
+        return saved.token;
+      }
+    }
+  } catch { /* ignore */ }
+  const fresh = crypto.randomBytes(3).toString('hex').toUpperCase();
+  savePairToken(fresh);
+  return fresh;
+}
+function savePairToken(token) {
+  try {
+    fs.writeFileSync(PAIR_FILE, JSON.stringify({
+      token,
+      expiresAt: Date.now() + 24 * 60 * 60 * 1000,
+    }));
+  } catch { /* ignore */ }
+}
+let pairToken = loadOrCreatePairToken();
 
 function nextPlayerSlot() {
   for (let p = 1; p <= 4; p++) {
@@ -111,6 +134,18 @@ function resolveStaticPath(reqPath) {
 
 function handleHttp(req, res) {
   const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+
+  if (url.pathname === '/manifest.json') {
+    const manifestPath = path.join(__dirname, 'public', 'manifest.json');
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    const pair = url.searchParams.get('pair');
+    if (pair && pair === pairToken) {
+      manifest.start_url = `/?pair=${encodeURIComponent(pair)}`;
+    }
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify(manifest));
+    return;
+  }
 
   if (url.pathname === '/api/info') {
     const ips = getLanIPs();
@@ -319,6 +354,7 @@ wss.on('connection', (client, req) => {
         emitHostSnapshot();
       } else if (msg.type === 'rotate_pair') {
         pairToken = crypto.randomBytes(3).toString('hex').toUpperCase();
+        savePairToken(pairToken);
         for (const { client: c } of controllers.values()) {
           c.send(JSON.stringify({ type: 'pair_required', message: 'Host generated a new QR code. Please scan again.' }));
           c.close(4001);

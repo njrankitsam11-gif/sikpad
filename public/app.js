@@ -1,5 +1,6 @@
 const STORAGE_KEY = 'pocketpad_layout_v1';
 const PREFS_KEY = 'pocketpad_prefs_v1';
+const PAIR_KEY = 'sikpad_pair_v1';
 
 const LAYOUT_PRESETS = {
   standard: ['shouldersLeft', 'shouldersRight', 'leftStick', 'dpad', 'centerBtns', 'rightStick', 'abxy'],
@@ -62,7 +63,36 @@ const qrVideo = document.getElementById('qrVideo');
 const scanStatus = document.getElementById('scanStatus');
 
 const urlParams = new URLSearchParams(location.search);
-const pairToken = urlParams.get('pair') || '';
+let pairToken = urlParams.get('pair') || '';
+
+function loadSavedPairToken() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(PAIR_KEY) || 'null');
+    if (saved?.token && saved.expiresAt > Date.now()) return saved.token;
+  } catch { /* ignore */ }
+  return '';
+}
+
+function savePairToken(token) {
+  try {
+    localStorage.setItem(PAIR_KEY, JSON.stringify({
+      token,
+      expiresAt: Date.now() + 24 * 60 * 60 * 1000,
+    }));
+  } catch { /* ignore */ }
+}
+
+function clearSavedPairToken() {
+  try { localStorage.removeItem(PAIR_KEY); } catch { /* ignore */ }
+}
+
+if (!pairToken) {
+  pairToken = loadSavedPairToken();
+}
+if (pairToken) {
+  const manifestLink = document.querySelector('link[rel="manifest"]');
+  if (manifestLink) manifestLink.href = `/manifest.json?pair=${encodeURIComponent(pairToken)}`;
+}
 
 let ws = null;
 let dirty = false;
@@ -230,9 +260,11 @@ function connect() {
     try { msg = JSON.parse(ev.data); } catch { return; }
     if (msg.type === 'welcome') {
       playerBadge.textContent = `P${msg.player}`;
+      savePairToken(pairToken);
       unlockController();
     } else if (msg.type === 'pair_required') {
       connDot.classList.remove('connected');
+      clearSavedPairToken();
       lockController(msg.message || 'QR pairing expired. Please scan the QR code on your Mac Host.');
     } else if (msg.type === 'pong') {
       const rtt = Math.round(performance.now() - msg.t);
