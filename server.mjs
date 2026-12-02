@@ -280,6 +280,12 @@ wss.on('connection', (client, req) => {
         return;
       }
 
+      if (msg.type === 'set_preset' && PRESETS[msg.preset]) {
+        mapper.setPreset(msg.preset);
+        emitHostSnapshot();
+        return;
+      }
+
       if (msg.type === 'state') {
         const packet = { ...msg, player, ts: Date.now() };
         const entry = controllers.get(player);

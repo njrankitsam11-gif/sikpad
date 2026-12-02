@@ -144,6 +144,7 @@ function connect() {
     try { msg = JSON.parse(ev.data); } catch { return; }
     if (msg.type === 'welcome') {
       playerBadge.textContent = `P${msg.player}`;
+      if (msg.preset) highlightMacPreset(msg.preset);
     } else if (msg.type === 'pong') {
       const rtt = Math.round(performance.now() - msg.t);
       pingBadge.textContent = `${rtt} ms`;
@@ -356,7 +357,23 @@ function applyPreset(presetId) {
     const id = group.dataset.control;
     group.hidden = !visible.has(id);
   }
-  for (const btn of document.querySelectorAll('#presetButtons .choice-btn')) {
+  function highlightMacPreset(macPresetId) {
+  for (const btn of document.querySelectorAll('#macPresetButtons .choice-btn')) {
+    btn.classList.toggle('selected', btn.dataset.macPreset === macPresetId);
+  }
+}
+
+for (const btn of document.querySelectorAll('#macPresetButtons .choice-btn')) {
+  btn.addEventListener('click', () => {
+    const id = btn.dataset.macPreset;
+    highlightMacPreset(id);
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({ type: 'set_preset', preset: id }));
+    }
+  });
+}
+
+for (const btn of document.querySelectorAll('#presetButtons .choice-btn')) {
     btn.classList.toggle('selected', btn.dataset.preset === presetId);
   }
 }
@@ -450,6 +467,22 @@ if (!('closedBy' in HTMLDialogElement.prototype)) {
   settingsDialog.addEventListener('pointerdown', (e) => { pressedOutside = outside(e, settingsDialog); });
   settingsDialog.addEventListener('pointerup', (e) => {
     if (pressedOutside && outside(e, settingsDialog)) settingsDialog.close();
+  });
+}
+
+function highlightMacPreset(macPresetId) {
+  for (const btn of document.querySelectorAll('#macPresetButtons .choice-btn')) {
+    btn.classList.toggle('selected', btn.dataset.macPreset === macPresetId);
+  }
+}
+
+for (const btn of document.querySelectorAll('#macPresetButtons .choice-btn')) {
+  btn.addEventListener('click', () => {
+    const id = btn.dataset.macPreset;
+    highlightMacPreset(id);
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({ type: 'set_preset', preset: id }));
+    }
   });
 }
 
