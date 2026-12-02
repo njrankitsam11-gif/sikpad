@@ -115,6 +115,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(NSMenuItem.separator())
 
         menu.addItem(NSMenuItem(title: "Show QR Code Popup", action: #selector(showQRPopup), keyEquivalent: "r"))
+        menu.addItem(NSMenuItem(title: "Open SikPad Hub (All Links)", action: #selector(openHub), keyEquivalent: "l"))
         menu.addItem(NSMenuItem(title: "Open Hosted Admin Console", action: #selector(openHostedAdmin), keyEquivalent: "a"))
         menu.addItem(NSMenuItem(title: "Configure Mac Keys & Controls", action: #selector(openHost), keyEquivalent: "h"))
         menu.addItem(NSMenuItem(title: "Test in Demo Game", action: #selector(openDemo), keyEquivalent: "d"))
@@ -243,6 +244,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         qrWindow?.showWindow(nil)
         qrWindow?.window?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    @objc func openHub() {
+        let proto = useHttps ? "https" : "http"
+        if let url = URL(string: "\(proto)://localhost:8765/hub") {
+            NSWorkspace.shared.open(url)
+        }
     }
 
     @objc func openHostedAdmin() {

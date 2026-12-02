@@ -139,6 +139,9 @@ function resolveStaticPath(reqPath) {
   if (reqPath === '/admin') {
     return path.join(__dirname, 'public', 'admin.html');
   }
+  if (reqPath === '/hub') {
+    return path.join(__dirname, 'public', 'hub.html');
+  }
   if (reqPath === '/demo') {
     return path.join(__dirname, 'examples', 'space-dodge.html');
   }

@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>SikPad — All Links &amp; Controls</title>
+  <link rel="icon" type="image/svg+xml" href="/icon.svg">
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: light-dark(#eef2f7, #0b0f17);
+      --card: light-dark(#ffffff, #141c28);
+      --card-hover: light-dark(#f8fafc, #1b2638);
+      --text: light-dark(#0f172a, #f3f4f6);
+      --muted: light-dark(#475569, #94a3b8);
+      --border: light-dark(rgba(15, 23, 42, 0.12), rgba(255, 255, 255, 0.12));
+      --accent: light-dark(#107c10, #22c55e);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 2rem 1rem 3rem;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+    }
+    .tree {
+      width: min(100%, 540px);
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+    }
+    .profile {
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.55rem;
+      margin-bottom: 0.5rem;
+    }
+    .avatar {
+      width: 72px;
+      height: 72px;
+      border-radius: 20px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.25);
+    }
+    .profile h1 {
+      margin: 0;
+      font-size: 1.55rem;
+      text-wrap: balance;
+    }
+    .profile p {
+      margin: 0;
+      font-size: 0.92rem;
+      color: var(--muted);
+      text-wrap: pretty;
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.3rem 0.75rem;
+      border-radius: 999px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #f59e0b; }
+    .dot.ok { background: #22c55e; }
+    .section-label {
+      margin: 0.65rem 0 0.1rem;
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      padding-left: 0.25rem;
+    }
+    .link-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.85rem;
+      padding: 0.9rem 1.1rem;
+      border-radius: 16px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: inherit;
+      text-decoration: none;
+      transition: transform 110ms ease, background-color 120ms ease, border-color 120ms ease;
+    }
+    .link-card:hover {
+      transform: translateY(-2px);
+      background: var(--card-hover);
+      border-color: var(--accent);
+    }
+    .link-left {
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+      min-inline-size: 0;
+    }
+    .link-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: color-mix(in srgb, var(--accent) 16%, transparent);
+      display: grid;
+      place-items: center;
+      font-size: 1.2rem;
+      flex: 0 0 auto;
+    }
+    .link-title {
+      font-weight: 700;
+      font-size: 0.98rem;
+    }
+    .link-sub {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 0.12rem;
+    }
+    .arrow {
+      font-size: 1rem;
+      color: var(--muted);
+      flex: 0 0 auto;
+    }
+    .qr-card {
+      margin-top: 0.5rem;
+      padding: 1.1rem;
+      border-radius: 16px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.65rem;
+      text-align: center;
+    }
+    .url-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.82rem;
+      padding: 0.35rem 0.7rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      overflow-wrap: anywhere;
+    }
+  </style>
+</head>
+<body>
+  <main class="tree">
+    <header class="profile">
+      <img src="/icon.svg" alt="SikPad icon" class="avatar">
+      <h1>SikPad Hub</h1>
+      <p>Every controller screen, Mac setup, and game-dev tool in one place.</p>
+      <div class="status-pill">
+        <span id="accessDot" class="dot"></span>
+        <span id="accessText">Checking Mac Host status…</span>
+      </div>
+    </header>
+
+    <div class="section-label">Play &amp; Control</div>
+
+    <a class="link-card" href="/">
+      <div class="link-left">
+        <div class="link-icon" aria-hidden="true">🎮</div>
+        <div>
+          <div class="link-title">iPhone / iPad Xbox Controller</div>
+          <div class="link-sub">Open the touch gamepad (scan QR on phone for instant play)</div>
+        </div>
+      </div>
+      <span class="arrow" aria-hidden="true">→</span>
+    </a>
+
+    <a class="link-card" href="/host">
+      <div class="link-left">
+        <div class="link-icon" aria-hidden="true">🖥️</div>
+        <div>
+          <div class="link-title">Mac Host &amp; Key Mapper</div>
+          <div class="link-sub">Show QR code, pick WASD/Arrows presets &amp; customize buttons</div>
+        </div>
+      </div>
+      <span class="arrow" aria-hidden="true">→</span>
+    </a>
+
+    <a class="link-card" id="adminLink" href="/admin">
+      <div class="link-left">
+        <div class="link-icon" aria-hidden="true">🛡️</div>
+        <div>
+          <div class="link-title">Hosted Admin Console</div>
+          <div class="link-sub">Manage connected phones &amp; controls over a secure line</div>
+        </div>
+      </div>
+      <span class="arrow" aria-hidden="true">→</span>
+    </a>
+
+    <a class="link-card" href="/demo">
+      <div class="link-left">
+        <div class="link-icon" aria-hidden="true">🚀</div>
+        <div>
+          <div class="link-title">Space Dodge Demo Game</div>
+          <div class="link-sub">Test your iPhone controller right away in the browser</div>
+        </div>
+      </div>
+      <span class="arrow" aria-hidden="true">→</span>
+    </a>
+
+    <div class="section-label">Game Developer SDKs</div>
+
+    <a class="link-card" href="/sdk/pocketpad.js">
+      <div class="link-left">
+        <div class="link-icon" aria-hidden="true">🟨</div>
+        <div>
+          <div class="link-title">Web / JavaScript SDK</div>
+          <div class="link-sub">ES module for HTML5 Canvas, Phaser, Three.js &amp; Electron</div>
+        </div>
+      </div>
+      <span class="arrow" aria-hidden="true">↓</span>
+    </a>
+
+    <a class="link-card" href="/sdk/PocketPadUnity.cs">
+      <div class="link-left">
+        <div class="link-icon" aria-hidden="true">🧊</div>
+        <div>
+          <div class="link-title">Unity C# SDK</div>
+          <div class="link-sub">Drop-in MonoBehaviour for 60Hz UDP controller input</div>
+        </div>
+      </div>
+      <span class="arrow" aria-hidden="true">↓</span>
+    </a>
+
+    <a class="link-card" href="/sdk/PocketPad.gd">
+      <div class="link-left">
+        <div class="link-icon" aria-hidden="true">🤖</div>
+        <div>
+          <div class="link-title">Godot 4 GDScript SDK</div>
+          <div class="link-sub">PacketPeerUDP node for Godot 4 projects</div>
+        </div>
+      </div>
+      <span class="arrow" aria-hidden="true">↓</span>
+    </a>
+
+    <a class="link-card" href="/sdk/pocketpad.py">
+      <div class="link-left">
+        <div class="link-icon" aria-hidden="true">🐍</div>
+        <div>
+          <div class="link-title">Python UDP SDK</div>
+          <div class="link-sub">Zero-dependency client for Pygame &amp; Ursina</div>
+        </div>
+      </div>
+      <span class="arrow" aria-hidden="true">↓</span>
+    </a>
+
+    <section class="qr-card" id="qrSection" hidden>
+      <strong>Quick Scan for iPhone / iPad</strong>
+      <div id="qrBox"></div>
+      <div id="qrUrl" class="url-code"></div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { renderQrSvg } from '/qr.js';
+
+    const accessDot = document.getElementById('accessDot');
+    const accessText = document.getElementById('accessText');
+    const adminLink = document.getElementById('adminLink');
+    const qrSection = document.getElementById('qrSection');
+    const qrBox = document.getElementById('qrBox');
+    const qrUrl = document.getElementById('qrUrl');
+
+    try {
+      const info = await fetch('/api/info').then((r) => r.json());
+      if (info.bridgeTrusted) {
+        accessDot.classList.add('ok');
+        accessText.textContent = `Mac Host Active · Accessibility Granted (${info.players?.length || 0} connected)`;
+      } else {
+        accessText.textContent = `Mac Host Active · Grant Accessibility in System Settings for Mac games`;
+      }
+      if (info.hostedAdminUrl) adminLink.href = info.hostedAdminUrl;
+      if (info.primaryUrl) {
+        qrSection.hidden = false;
+        qrUrl.textContent = info.primaryUrl;
+        qrBox.innerHTML = renderQrSvg(info.primaryUrl, 170);
+      }
+    } catch {
+      accessText.textContent = 'Hosted Preview · Run SikPad.app on Mac to connect phones';
+    }
+  </script>
+</body>
+</html>

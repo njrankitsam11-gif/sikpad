@@ -4,6 +4,7 @@
     { "source": "/", "destination": "/public/index.html" },
     { "source": "/host", "destination": "/public/host.html" },
     { "source": "/admin", "destination": "/public/admin.html" },
+    { "source": "/hub", "destination": "/public/hub.html" },
     { "source": "/demo", "destination": "/examples/space-dodge.html" },
     { "source": "/style.css", "destination": "/public/style.css" },
     { "source": "/app.js", "destination": "/public/app.js" },
